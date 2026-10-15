@@ -1,0 +1,16 @@
+{
+  "name": "qatu-frontend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "validate-env": "node scripts/validate-env.js",
+    "build:staging": "npm run validate-env -- staging && vite build --mode staging",
+    "build:production": "npm run validate-env -- production && vite build --mode production",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.3.0"
+  }
+}
