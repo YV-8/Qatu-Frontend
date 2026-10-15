@@ -1,0 +1,20 @@
+$kind: http-request
+name: Get user (admin)
+description: Obtener un usuario por id. Requiere rol admin.
+method: GET
+url: '{{base_url}}/users/:userId'
+order: 2000
+pathVariables:
+  - key: userId
+    value: 'usr_01HBX9'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Usuario devuelve 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("El usuario tiene id, name, email y role", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.all.keys("id", "name", "email", "role");
+      });

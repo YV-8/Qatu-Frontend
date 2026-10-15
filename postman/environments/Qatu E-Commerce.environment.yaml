@@ -1,0 +1,10 @@
+name: Qatu E-Commerce
+values:
+  - key: base_url
+    value: 'http://localhost:4500'
+    enabled: true
+    type: default
+  - key: token
+    value: ''
+    enabled: true
+    type: default

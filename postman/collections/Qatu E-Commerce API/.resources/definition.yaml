@@ -1,0 +1,23 @@
+$kind: collection
+name: Qatu E-Commerce API
+description: |-
+  Contrato versionado de la API de **QATU E-COMMERCE** (roles: buyer, seller, admin).
+
+  Diseñado desde el mock de Excalidraw del equipo (ticket FE-US-02, Sprint 2).
+  Fuente de verdad: `postman/specs/qatu-ecommerce.yaml` (OpenAPI 3).
+
+  **Reglas de cambio (criterios de aceptación de FE-US-02):**
+  1. Todo cambio al contrato requiere PR revisado por frontend Y backend.
+  2. El mock, la documentación y los flujos se administran desde este contrato.
+variables:
+  - key: base_url
+    value: 'http://localhost:4500'
+    description: 'Mock local de Postman. Arrancarlo con: postman mock run postman/mocks/qatu-ecommerce/config.yaml'
+  - key: token
+    value: ''
+    description: 'JWT obtenido de POST /auth/login (se guarda automáticamente en la colección)'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{token}}'

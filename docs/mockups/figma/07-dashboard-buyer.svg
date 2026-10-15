@@ -1,0 +1,34 @@
+<svg id="07 Dashboard comprador" xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+  <rect width="1280" height="800" fill="#FFFFFF"/>
+  <rect width="1280" height="64" fill="#FFFFFF"/>
+  <line x1="0" y1="64" x2="1280" y2="64" stroke="#D9D9D9"/>
+  <text x="40" y="41" font-family="Georgia, serif" font-size="24" font-weight="700" fill="#333333">QATU<tspan fill="#4A4A4A">.</tspan></text>
+  <text x="960" y="39" font-family="Inter, sans-serif" font-size="13" fill="#757575">🔔 3   💬 1   Ana Q.</text>
+  <rect x="1152" y="18" width="88" height="28" rx="14" fill="#F2F2F2"/>
+  <text x="1196" y="37" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#1A1A1A">buyer</text>
+  <text x="40" y="120" font-family="Georgia, serif" font-size="15" fill="#757575">Mockup 07/16 · Dashboard comprador · GET /dashboard/stats</text>
+  <rect x="40" y="160" width="380" height="150" rx="10" fill="#FFFFFF" stroke="#D9D9D9"/>
+  <text x="230" y="235" text-anchor="middle" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#4A4A4A">12</text>
+  <text x="230" y="270" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" fill="#757575" letter-spacing="1">COMPRAS</text>
+  <rect x="450" y="160" width="380" height="150" rx="10" fill="#FFFFFF" stroke="#D9D9D9"/>
+  <text x="640" y="235" text-anchor="middle" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#4A4A4A">S/ 3.4k</text>
+  <text x="640" y="270" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" fill="#757575" letter-spacing="1">GASTADO</text>
+  <rect x="860" y="160" width="380" height="150" rx="10" fill="#FFFFFF" stroke="#D9D9D9"/>
+  <text x="1050" y="235" text-anchor="middle" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#4A4A4A">2</text>
+  <text x="1050" y="270" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" fill="#757575" letter-spacing="1">EN CURSO</text>
+  <rect x="40" y="360" width="170" height="46" rx="8" fill="#333333"/>
+  <text x="125" y="389" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#FFFFFF">Ir a comprar</text>
+  <rect x="230" y="360" width="170" height="46" rx="8" fill="none" stroke="#D9D9D9"/>
+  <text x="315" y="389" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Mis compras</text>
+  <rect x="420" y="360" width="170" height="46" rx="8" fill="none" stroke="#D9D9D9"/>
+  <text x="505" y="389" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Carrito</text>
+  <rect x="610" y="360" width="170" height="46" rx="8" fill="none" stroke="#D9D9D9"/>
+  <text x="695" y="389" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Perfil</text>
+  <rect x="800" y="360" width="260" height="46" rx="8" fill="#4A4A4A"/>
+  <text x="930" y="389" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#FFFFFF">Quiero ser vendedor →</text>
+  <rect x="40" y="470" width="1200" height="110" rx="10" fill="#F5F5F5"/>
+  <text x="64" y="512" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#1F1F1F">📦 2 compras en curso</text>
+  <text x="64" y="540" font-family="Inter, sans-serif" font-size="13" fill="#757575">Compra #1042 despachada por Taller Wayra · #1018 confirmada por Colectivo Chaska</text>
+  <text x="64" y="600" font-family="Inter, sans-serif" font-size="13" fill="#757575">El acceso "Quiero ser vendedor" crea un Seller Request con estado PENDING (POST /seller-requests).</text>
+  <text x="640" y="770" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#757575">Qatu · Mockups FE-US-02 · Login redirige por rol a este dashboard</text>
+</svg>

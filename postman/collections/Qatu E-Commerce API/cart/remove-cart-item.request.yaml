@@ -1,0 +1,15 @@
+$kind: http-request
+name: Remove cart item
+method: DELETE
+url: '{{base_url}}/cart/items/:itemId'
+order: 4000
+pathVariables:
+  - key: itemId
+    value: 'cit_01HBX9'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Item eliminado devuelve 204", function () {
+        pm.response.to.have.status(204);
+      });

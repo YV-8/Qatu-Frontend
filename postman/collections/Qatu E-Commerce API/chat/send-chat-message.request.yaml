@@ -1,0 +1,28 @@
+$kind: http-request
+name: Send chat message
+method: POST
+url: '{{base_url}}/chats/:chatId/messages'
+order: 3000
+pathVariables:
+  - key: chatId
+    value: 'chat_01HBX9'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "text": "¿Hola, sigue disponible?"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Mensaje enviado devuelve 201", function () {
+        pm.response.to.have.status(201);
+      });
+      pm.test("El mensaje tiene id, chatId, senderId y text", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.all.keys("id", "chatId", "senderId", "text");
+      });

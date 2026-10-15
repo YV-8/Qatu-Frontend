@@ -1,0 +1,3 @@
+$kind: collection
+name: Cart
+description: Carrito de compras del buyer (vistas car, seleccionar, details buy y purchase success del mock).

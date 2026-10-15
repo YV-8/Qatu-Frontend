@@ -1,0 +1,14 @@
+cloudResources:
+  collections:
+    ../postman/collections/Qatu E-Commerce API: 39621998-86f5e931-1029-44e7-905a-64591fe136d2
+  environments:
+    ../postman/environments/Qatu E-Commerce.environment.yaml: 39621998-8e8a7cbf-5a68-4b47-a8e1-a2122e389ada
+  mocks:
+    ../postman/mocks/qatu-ecommerce/config.yaml: 05b4cf32-0511-4ac6-b853-7f62efd6ff39
+  specs:
+    ../postman/specs/qatu-ecommerce.yaml: 53510133-d562-422e-8a9f-b928a4fc91e5
+resourceNameMappings:
+  specs:
+    - ../postman/specs/qatu-ecommerce.yaml: qatu-ecommerce.yaml
+workspace:
+  id: aed5f6cd-f065-4314-951f-728cf7fdd4c1

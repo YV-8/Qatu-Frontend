@@ -1,0 +1,38 @@
+$kind: http-request
+name: List products
+description: Vista "products view" del mock con "Filtros" y búsqueda. Público.
+method: GET
+url: '{{base_url}}/products?category=&q=&sort=newest&page=1&limit=20'
+order: 1000
+queryParams:
+  - key: category
+    value: ''
+    description: Filtrar por categoría (id o slug)
+  - key: q
+    value: ''
+    description: Buscar por nombre o descripción
+  - key: sort
+    value: newest
+    description: 'Orden: newest, price_asc, price_desc, name_asc'
+  - key: page
+    value: '1'
+  - key: limit
+    value: '20'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Productos devuelve 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("La respuesta es paginada (data + meta)", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("data").that.is.an("array");
+        pm.expect(body.meta).to.have.all.keys("page", "limit", "total");
+      });
+      pm.test("Cada producto tiene id, name, description, price, seller y category", function () {
+        const body = pm.response.json();
+        body.data.forEach(function (product) {
+          pm.expect(product).to.have.all.keys("id", "name", "description", "price", "seller", "category");
+        });
+      });

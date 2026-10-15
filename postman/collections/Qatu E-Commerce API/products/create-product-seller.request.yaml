@@ -1,0 +1,31 @@
+$kind: http-request
+name: Create product (seller)
+description: Vista "create product view" del mock. Requiere rol seller.
+method: POST
+url: '{{base_url}}/products'
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Audífonos inalámbricos",
+      "description": "Audífonos Bluetooth con cancelación de ruido.",
+      "price": 199.99,
+      "stock": 25,
+      "categoryId": "cat_tech",
+      "photo": "https://cdn.qatu.example.com/products/prd_01HBX9.jpg"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Producto creado devuelve 201", function () {
+        pm.response.to.have.status(201);
+      });
+      pm.test("El producto creado tiene id", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("id");
+      });

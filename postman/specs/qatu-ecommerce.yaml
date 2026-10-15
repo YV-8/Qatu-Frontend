@@ -1,0 +1,1567 @@
+openapi: 3.0.3
+info:
+  title: Qatu E-Commerce API
+  version: 1.0.0
+  description: |
+    Contrato de la API de **QATU E-COMMERCE** (marketplace con roles `buyer`, `seller` y `admin`).
+
+    Diseñado desde el mock de Excalidraw del equipo (sprint 2, ticket FE-US-02) para que el
+    frontend se construya en paralelo al backend.
+
+    **Vistas del mock que cubre este contrato:**
+    - General: login, register, perfil, products view, product details view, notificaciones, chat
+    - Comprador (buyer): dashboard, carrito (car), detalles de compra, éxito de compra, historial de compras
+    - Vendedor (seller): dashboard, product id/editar, listar productos, crear producto, eliminar producto, historial de ventas
+    - Admin: dashboard, seller request, manage user
+
+    **Convenciones:**
+    - Auth: Bearer JWT (`POST /auth/login` devuelve el token)
+    - Errores: `{ "error": { "code", "message", "details"? } }`
+    - Listas paginadas: query `page`/`limit`, respuesta `{ "data": [...], "meta": { "page", "limit", "total" } }`
+  contact:
+    name: Equipo Qatu
+servers:
+  - url: http://localhost:4500
+    description: Mock local de Postman (desarrollo en paralelo)
+  - url: https://api.qatu.example.com/api/v1
+    description: Producción
+tags:
+  - name: auth
+    description: Autenticación y registro
+  - name: users
+    description: Perfil y administración de usuarios (admin)
+  - name: categories
+    description: Categorías de productos
+  - name: products
+    description: Catálogo y CRUD de productos (seller)
+  - name: seller-requests
+    description: Solicitudes para ser vendedor (buyer pide, admin aprueba/rechaza)
+  - name: cart
+    description: Carrito de compras (buyer)
+  - name: purchases
+    description: Historial de compras (buyer)
+  - name: sales
+    description: Historial de ventas (seller)
+  - name: dashboard
+    description: Estadísticas del dashboard según rol
+  - name: notifications
+    description: Notificaciones
+  - name: chat
+    description: Chat entre comprador y vendedor
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Iniciar sesión
+      description: Vista "Login" del mock (user/email + password).
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Credenciales válidas; devuelve token JWT y el usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Credenciales inválidas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Registrarse
+      description: Vista "Register" del mock (user, email, password). El nuevo usuario nace con rol `buyer`.
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Usuario creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Datos inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: El email ya está registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Cerrar sesión
+      description: Vista "LOG OUT" del menú del mock.
+      operationId: logout
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204':
+          description: Sesión cerrada.
+        '401':
+          description: Token faltante o inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Obtener mi perfil
+      description: Vista "Profile / Perfil" del mock.
+      operationId: getMyProfile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Perfil del usuario autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Token faltante o inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /users:
+    get:
+      tags: [users]
+      summary: Listar usuarios (admin)
+      description: Vista "MANAGE USER" del mock. Requiere rol `admin`.
+      operationId: listUsers
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: role
+          in: query
+          description: Filtrar por rol.
+          schema:
+            type: string
+            enum: [buyer, seller, admin]
+        - name: q
+          in: query
+          description: Buscar por nombre o email.
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Usuarios paginados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          description: No autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Requiere rol admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /users/{userId}:
+    get:
+      tags: [users]
+      summary: Obtener un usuario (admin)
+      operationId: getUser
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '403':
+          description: Requiere rol admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Usuario no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags: [users]
+      summary: Actualizar usuario (admin)
+      description: Gestión de usuarios (p. ej. cambiar rol). Vista "MANAGE USER" del mock.
+      operationId: updateUser
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Usuario actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '403':
+          description: Requiere rol admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Usuario no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /categories:
+    get:
+      tags: [categories]
+      summary: Listar categorías
+      description: Menú "categoria" del mock; también alimenta los "Filtros" de productos.
+      operationId: listCategories
+      responses:
+        '200':
+          description: Categorías.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+
+  /products:
+    get:
+      tags: [products]
+      summary: Listar productos
+      description: Vista "products view" del mock, con "Filtros" y búsqueda. Público.
+      operationId: listProducts
+      parameters:
+        - name: category
+          in: query
+          description: Filtrar por categoría (id o slug).
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Buscar por nombre o descripción.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: Orden.
+          schema:
+            type: string
+            enum: [newest, price_asc, price_desc, name_asc]
+            default: newest
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Productos paginados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+    post:
+      tags: [products]
+      summary: Crear producto
+      description: Vista "create product view" del mock. Requiere rol `seller`.
+      operationId: createProduct
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+      responses:
+        '201':
+          description: Producto creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          description: Datos inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Requiere rol seller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /products/{productId}:
+    get:
+      tags: [products]
+      summary: Detalle de producto
+      description: Vista "product details view" / "mas info" del mock. Público.
+      operationId: getProduct
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Producto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          description: Producto no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags: [products]
+      summary: Editar producto
+      description: Vista "product id/editar view" del mock (update / cancelar). Requiere rol `seller` y ser el dueño.
+      operationId: updateProduct
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+      responses:
+        '200':
+          description: Producto actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          description: Datos inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: No es el dueño o no es seller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Producto no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags: [products]
+      summary: Eliminar producto
+      description: Vista "delete product view" del mock. Requiere rol `seller` y ser el dueño.
+      operationId: deleteProduct
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '204':
+          description: Producto eliminado.
+        '403':
+          description: No es el dueño o no es seller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Producto no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /sellers/me/products:
+    get:
+      tags: [products]
+      summary: Mis productos (seller)
+      description: Vista "mis productos" / "My product list" del mock. Lista solo los productos del seller autenticado. Requiere rol `seller`.
+      operationId: listMyProducts
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Productos del seller autenticado paginados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+        '403':
+          description: Requiere rol seller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /seller-requests:
+    post:
+      tags: [seller-requests]
+      summary: Solicitar ser vendedor
+      description: Vista "SELLER REQUEST" del mock. Un `buyer` solicita ascender a `seller`; la solicitud queda `PENDING`.
+      operationId: createSellerRequest
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSellerRequestRequest'
+      responses:
+        '201':
+          description: Solicitud creada con estado PENDING.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerRequest'
+        '403':
+          description: Ya eres seller o tienes una solicitud pendiente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags: [seller-requests]
+      summary: Listar solicitudes de vendedor (admin)
+      description: Tabla del mock con columnas NAME, DATE REQUEST, STATUS y ACTION. Requiere rol `admin`.
+      operationId: listSellerRequests
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, DENIED]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Solicitudes paginadas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerRequestPage'
+        '403':
+          description: Requiere rol admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /seller-requests/me:
+    get:
+      tags: [seller-requests]
+      summary: Mis solicitudes
+      description: Estado de la solicitud del usuario autenticado.
+      operationId: getMySellerRequests
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Solicitudes del usuario.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SellerRequest'
+        '401':
+          description: No autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /seller-requests/{requestId}:
+    patch:
+      tags: [seller-requests]
+      summary: Aprobar o rechazar solicitud (admin)
+      description: ACTION de la tabla del mock — approve (APPROVED) o deny (DENIED). Requiere rol admin."
+      operationId: decideSellerRequest
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideSellerRequestRequest'
+      responses:
+        '200':
+          description: Solicitud actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerRequest'
+        '403':
+          description: Requiere rol admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Solicitud no encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /cart:
+    get:
+      tags: [cart]
+      summary: Ver carrito
+      description: Vista "car view" del mock. Requiere rol `buyer`.
+      operationId: getCart
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Carrito del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '401':
+          description: No autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /cart/items:
+    post:
+      tags: [cart]
+      summary: Agregar producto al carrito
+      description: Botón "seleccionar" del mock.
+      operationId: addCartItem
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCartItemRequest'
+      responses:
+        '201':
+          description: Item agregado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartItem'
+        '400':
+          description: Cantidad inválida o producto sin stock.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Producto no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /cart/items/{itemId}:
+    patch:
+      tags: [cart]
+      summary: Actualizar cantidad del carrito
+      operationId: updateCartItem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: Item actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartItem'
+        '400':
+          description: Cantidad inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Item no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags: [cart]
+      summary: Quitar item del carrito
+      operationId: removeCartItem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Item eliminado.
+        '404':
+          description: Item no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /cart/checkout:
+    post:
+      tags: [cart]
+      summary: Finalizar compra
+      description: Vistas "details buy view" y "purchase success view" del mock. Crea la compra y vacía el carrito.
+      operationId: checkout
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Compra creada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+        '400':
+          description: Carrito vacío.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /purchases:
+    get:
+      tags: [purchases]
+      summary: Historial de compras
+      description: Vistas "historial de compras view" y "my bougths" del mock.
+      operationId: listPurchases
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Compras del comprador paginadas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasePage'
+
+  /purchases/{purchaseId}:
+    get:
+      tags: [purchases]
+      summary: Detalle de compra
+      operationId: getPurchase
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: purchaseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Compra.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+        '403':
+          description: No es tu compra.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Compra no encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /sales:
+    get:
+      tags: [sales]
+      summary: Historial de ventas
+      description: Vista "historial de ventas view" del mock. Requiere rol `seller`.
+      operationId: listSales
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Ventas del vendedor paginadas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalePage'
+        '403':
+          description: Requiere rol seller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /dashboard/stats:
+    get:
+      tags: [dashboard]
+      summary: Estadísticas del dashboard
+      description: |
+        Vista "DASHBOARD" del mock. Devuelve métricas según el rol:
+        - admin: compradores, vendedores, productos, clientes, ventas totales, solicitudes pendientes
+        - seller: ventas, productos, solicitudes pendientes propias
+        - buyer: compras, productos en carrito
+      operationId: getDashboardStats
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Estadísticas del rol autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardStats'
+        '401':
+          description: No autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /notifications:
+    get:
+      tags: [notifications]
+      summary: Listar notificaciones
+      description: Vista "notificaciones view" del mock.
+      operationId: listNotifications
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Notificaciones del usuario.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+
+  /notifications/{notificationId}/read:
+    patch:
+      tags: [notifications]
+      summary: Marcar notificación como leída
+      operationId: markNotificationRead
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notificación actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '404':
+          description: Notificación no encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /chats:
+    get:
+      tags: [chat]
+      summary: Listar conversaciones
+      description: Vista "chat view" del mock.
+      operationId: listChats
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Conversaciones del usuario.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Chat'
+    post:
+      tags: [chat]
+      summary: Crear conversación
+      description: Abre una conversación entre el usuario autenticado y otro participante (p. ej. el buyer contacta al seller desde un producto).
+      operationId: createChat
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChatRequest'
+      responses:
+        '201':
+          description: Conversación creada (o ya existente entre ambos).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+        '404':
+          description: El otro participante no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /chats/{chatId}/messages:
+    get:
+      tags: [chat]
+      summary: Mensajes de una conversación
+      operationId: listMessages
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: chatId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Mensajes paginados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+    post:
+      tags: [chat]
+      summary: Enviar mensaje
+      operationId: sendMessage
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: chatId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: Mensaje enviado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '403':
+          description: No participas de la conversación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Conversación no encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: ID del usuario.
+      schema:
+        type: string
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      description: ID del producto.
+      schema:
+        type: string
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: validation_failed
+            message:
+              type: string
+              example: El email ya está registrado.
+            details:
+              type: array
+              items:
+                type: string
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: ana@qatu.example.com
+        password:
+          type: string
+          format: password
+          example: secreto123
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          example: Ana Torres
+        email:
+          type: string
+          format: email
+          example: ana@qatu.example.com
+        password:
+          type: string
+          format: password
+          example: secreto123
+
+    LoginResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: "JWT para el header Authorization Bearer <token>."
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: string
+          example: usr_01HBX9
+        name:
+          type: string
+          example: Ana Torres
+        email:
+          type: string
+          format: email
+          example: ana@qatu.example.com
+        role:
+          type: string
+          enum: [buyer, seller, admin]
+          example: buyer
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-10-12T10:00:00Z'
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [buyer, seller, admin]
+          description: Solo admin puede cambiar el rol.
+
+    UserPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Category:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          example: cat_tech
+        name:
+          type: string
+          example: Tecnología
+
+    Product:
+      type: object
+      required: [id, name, description, price, seller, category]
+      properties:
+        id:
+          type: string
+          example: prd_01HBX9
+        photo:
+          type: string
+          format: uri
+          description: URL de la foto del producto.
+          example: https://cdn.qatu.example.com/products/prd_01HBX9.jpg
+        name:
+          type: string
+          example: Audífonos inalámbricos
+        description:
+          type: string
+          example: Audífonos Bluetooth con cancelación de ruido.
+        price:
+          type: number
+          format: double
+          example: 199.99
+        stock:
+          type: integer
+          example: 25
+        category:
+          $ref: '#/components/schemas/Category'
+        seller:
+          $ref: '#/components/schemas/User'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-10-10T08:00:00Z'
+
+    CreateProductRequest:
+      type: object
+      required: [name, description, price, categoryId]
+      properties:
+        name:
+          type: string
+          example: Audífonos inalámbricos
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+          example: 199.99
+        stock:
+          type: integer
+          example: 25
+        categoryId:
+          type: string
+          example: cat_tech
+        photo:
+          type: string
+          format: uri
+
+    UpdateProductRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+        stock:
+          type: integer
+        categoryId:
+          type: string
+        photo:
+          type: string
+          format: uri
+
+    ProductPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    CreateSellerRequestRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Vendo productos de tecnología desde 2024.
+
+    SellerRequest:
+      type: object
+      required: [id, userId, userName, dateRequest, status]
+      properties:
+        id:
+          type: string
+          example: srq_01HBX9
+        userId:
+          type: string
+          example: usr_01HBX9
+        userName:
+          type: string
+          description: Columna NAME de la tabla del mock.
+          example: Ana Torres
+        dateRequest:
+          type: string
+          format: date-time
+          description: Columna DATE REQUEST de la tabla del mock.
+          example: '2026-10-13T15:30:00Z'
+        status:
+          type: string
+          enum: [PENDING, APPROVED, DENIED]
+          description: Columna STATUS de la tabla del mock.
+          example: PENDING
+
+    DecideSellerRequestRequest:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [approve, deny]
+          description: Columna ACTION de la tabla del mock.
+          example: approve
+
+    SellerRequestPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerRequest'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Cart:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        total:
+          type: number
+          format: double
+          example: 399.98
+
+    CartItem:
+      type: object
+      required: [id, productId, name, price, quantity]
+      properties:
+        id:
+          type: string
+          example: cit_01HBX9
+        productId:
+          type: string
+          example: prd_01HBX9
+        name:
+          type: string
+          example: Audífonos inalámbricos
+        price:
+          type: number
+          format: double
+          example: 199.99
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+
+    AddCartItemRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId:
+          type: string
+          example: prd_01HBX9
+        quantity:
+          type: integer
+          minimum: 1
+          example: 1
+
+    UpdateCartItemRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          example: 3
+
+    Purchase:
+      type: object
+      required: [id, buyerId, items, total, status, purchasedAt]
+      properties:
+        id:
+          type: string
+          example: pur_01HBX9
+        buyerId:
+          type: string
+          example: usr_01HBX9
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        total:
+          type: number
+          format: double
+          example: 399.98
+        status:
+          type: string
+          enum: [PENDING, COMPLETED, CANCELLED]
+          example: COMPLETED
+        purchasedAt:
+          type: string
+          format: date-time
+          example: '2026-10-13T16:00:00Z'
+
+    PurchasePage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Purchase'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Sale:
+      type: object
+      required: [id, productId, productName, buyerName, quantity, total, soldAt]
+      properties:
+        id:
+          type: string
+          example: sal_01HBX9
+        productId:
+          type: string
+          example: prd_01HBX9
+        productName:
+          type: string
+          example: Audífonos inalámbricos
+        buyerName:
+          type: string
+          example: Ana Torres
+        quantity:
+          type: integer
+          example: 1
+        total:
+          type: number
+          format: double
+          example: 199.99
+        status:
+          type: string
+          enum: [PENDING, COMPLETED, CANCELLED]
+          example: COMPLETED
+        soldAt:
+          type: string
+          format: date-time
+          example: '2026-10-13T16:00:00Z'
+
+    SalePage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sale'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    DashboardStats:
+      type: object
+      description: Métricas del dashboard según el rol del usuario.
+      properties:
+        buyers:
+          type: integer
+          description: "Tarjeta COMPRADOR del mock (admin)."
+          example: 201
+        sellers:
+          type: integer
+          description: "Tarjeta VENDEDORES del mock (admin)."
+          example: 503
+        products:
+          type: integer
+          description: "Tarjeta PRODUCTOS del mock (admin)."
+          example: 10235
+        clients:
+          type: integer
+          description: Tarjeta CLIENTES del mock (admin).
+          example: 704
+        totalSales:
+          type: number
+          format: double
+          example: 124003.5
+        pendingSellerRequests:
+          type: integer
+          description: Solicitudes PENDING del panel de admin.
+          example: 12
+        myProducts:
+          type: integer
+          description: Productos del seller autenticado.
+          example: 8
+        mySales:
+          type: integer
+          description: Ventas del seller autenticado.
+          example: 45
+        myPurchases:
+          type: integer
+          description: Compras del buyer autenticado.
+          example: 3
+        cartItems:
+          type: integer
+          description: Items en el carrito del buyer autenticado.
+          example: 2
+
+    Notification:
+      type: object
+      required: [id, title, createdAt, read]
+      properties:
+        id:
+          type: string
+          example: ntf_01HBX9
+        title:
+          type: string
+          example: Tu compra fue completada
+        body:
+          type: string
+        read:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-10-13T16:05:00Z'
+
+    Chat:
+      type: object
+      required: [id, participants, lastMessageAt]
+      properties:
+        id:
+          type: string
+          example: chat_01HBX9
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        lastMessageAt:
+          type: string
+          format: date-time
+          example: '2026-10-13T16:10:00Z'
+
+    Message:
+      type: object
+      required: [id, chatId, senderId, text, createdAt]
+      properties:
+        id:
+          type: string
+          example: msg_01HBX9
+        chatId:
+          type: string
+          example: chat_01HBX9
+        senderId:
+          type: string
+          example: usr_01HBX9
+        text:
+          type: string
+          example: ¿Hola, sigue disponible?
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-10-13T16:10:00Z'
+
+    MessagePage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    SendMessageRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          example: ¿Hola, sigue disponible?
+
+    CreateChatRequest:
+      type: object
+      required: [participantId]
+      properties:
+        participantId:
+          type: string
+          description: ID del otro participante (seller o buyer).
+          example: usr_01HBX9
+
+    PaginationMeta:
+      type: object
+      required: [page, limit, total]
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 10235
+
+security:
+  - bearerAuth: []

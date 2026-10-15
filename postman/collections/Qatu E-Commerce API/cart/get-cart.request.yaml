@@ -1,0 +1,18 @@
+$kind: http-request
+name: Get cart
+description: Vista "car view" del mock. Requiere rol buyer.
+method: GET
+url: '{{base_url}}/cart'
+order: 1000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Carrito devuelve 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("El carrito tiene items y total", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("items").that.is.an("array");
+        pm.expect(body).to.have.property("total");
+      });

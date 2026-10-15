@@ -1,0 +1,20 @@
+$kind: http-request
+name: Checkout
+description: Vistas "details buy view" y "purchase success view" del mock. Crea la compra y vacía el carrito.
+method: POST
+url: '{{base_url}}/cart/checkout'
+order: 5000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Compra creada devuelve 201", function () {
+        pm.response.to.have.status(201);
+      });
+      pm.test("La compra tiene id, items, total y status", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("id");
+        pm.expect(body).to.have.property("items").that.is.an("array");
+        pm.expect(body).to.have.property("total");
+        pm.expect(body).to.have.property("status");
+      });

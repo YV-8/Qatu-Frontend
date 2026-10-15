@@ -1,0 +1,50 @@
+<svg id="13 Admin - Solicitudes" xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+  <rect width="1280" height="800" fill="#FFFFFF"/>
+  <rect width="1280" height="64" fill="#FFFFFF"/>
+  <line x1="0" y1="64" x2="1280" y2="64" stroke="#D9D9D9"/>
+  <text x="40" y="41" font-family="Georgia, serif" font-size="24" font-weight="700" fill="#333333">QATU<tspan fill="#4A4A4A">.</tspan></text>
+  <text x="40" y="120" font-family="Georgia, serif" font-size="15" fill="#757575">Mockup 13/16 · Admin — Solicitudes de vendedor · GET /seller-requests</text>
+  <rect x="0" y="150" width="230" height="560" fill="#FFFFFF"/>
+  <line x1="230" y1="150" x2="230" y2="710" stroke="#D9D9D9"/>
+  <text x="28" y="200" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Dashboard</text>
+  <rect x="0" y="222" width="230" height="44" fill="#F5F5F5"/>
+  <rect x="0" y="222" width="4" height="44" fill="#333333"/>
+  <text x="28" y="250" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#1F1F1F">Seller request</text>
+  <text x="28" y="300" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Manage user</text>
+  <text x="28" y="350" font-family="Inter, sans-serif" font-size="14" fill="#757575">Log out</text>
+  <text x="262" y="195" font-family="Georgia, serif" font-size="22" font-weight="700" fill="#1F1F1F">Solicitudes de vendedor</text>
+  <rect x="1146" y="172" width="94" height="28" rx="14" fill="#ECECEC"/>
+  <text x="1193" y="191" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#333333">admin</text>
+  <rect x="262" y="230" width="978" height="46" rx="8" fill="#F5F5F5"/>
+  <text x="286" y="259" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#757575" letter-spacing="1">NAME</text>
+  <text x="520" y="259" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#757575" letter-spacing="1">DATE REQUEST</text>
+  <text x="750" y="259" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#757575" letter-spacing="1">STATUS</text>
+  <text x="920" y="259" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#757575" letter-spacing="1">ACTION</text>
+  <text x="286" y="325" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Ana Quispe</text>
+  <text x="520" y="325" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">12 oct 2026</text>
+  <rect x="750" y="304" width="110" height="28" rx="14" fill="#ECECEC"/>
+  <text x="805" y="323" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#333333">PENDING</text>
+  <rect x="920" y="302" width="100" height="34" rx="8" fill="#333333"/>
+  <text x="970" y="324" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">Aprobar</text>
+  <rect x="1035" y="302" width="100" height="34" rx="8" fill="#E8E8E8"/>
+  <text x="1085" y="324" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#5A5A5A">Rechazar</text>
+  <rect x="262" y="352" width="978" height="1" fill="#D9D9D9"/>
+  <text x="286" y="400" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Luis Mamani</text>
+  <text x="520" y="400" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">11 oct 2026</text>
+  <rect x="750" y="379" width="110" height="28" rx="14" fill="#ECECEC"/>
+  <text x="805" y="398" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#333333">PENDING</text>
+  <rect x="920" y="377" width="100" height="34" rx="8" fill="#333333"/>
+  <text x="970" y="399" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">Aprobar</text>
+  <rect x="1035" y="377" width="100" height="34" rx="8" fill="#E8E8E8"/>
+  <text x="1085" y="399" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#5A5A5A">Rechazar</text>
+  <rect x="262" y="427" width="978" height="1" fill="#D9D9D9"/>
+  <text x="286" y="475" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">Rosa Ccahuana</text>
+  <text x="520" y="475" font-family="Inter, sans-serif" font-size="14" fill="#1F1F1F">09 oct 2026</text>
+  <rect x="750" y="454" width="110" height="28" rx="14" fill="#EFEFEF"/>
+  <text x="805" y="473" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#4A4A4A">APPROVED</text>
+  <text x="920" y="475" font-family="Inter, sans-serif" font-size="13" fill="#757575">—</text>
+  <rect x="262" y="502" width="978" height="1" fill="#D9D9D9"/>
+  <text x="262" y="570" font-family="Inter, sans-serif" font-size="13" fill="#757575">Aprobar: PATCH /seller-requests/{requestId} {"action":"approve"} → APPROVED + notificación.</text>
+  <text x="262" y="596" font-family="Inter, sans-serif" font-size="13" fill="#757575">Rechazar: action "deny" → DENIED + notificación. La fila queda solo lectura al decidirse.</text>
+  <text x="640" y="770" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#757575">Qatu · Mockups FE-US-02 · Sidebar admin: DASHBOARD · SELLER REQUEST · MANAGE USER · LOG OUT</text>
+</svg>

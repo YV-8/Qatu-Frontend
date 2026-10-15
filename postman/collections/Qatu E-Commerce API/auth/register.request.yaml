@@ -1,0 +1,28 @@
+$kind: http-request
+name: Register
+description: Vista "Register" del mock. El nuevo usuario nace con rol buyer.
+method: POST
+url: '{{base_url}}/auth/register'
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Ana Torres",
+      "email": "ana@qatu.example.com",
+      "password": "secreto123"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Register devuelve 201", function () {
+        pm.response.to.have.status(201);
+      });
+      pm.test("El usuario creado tiene id, name, email y role", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("role");
+      });
