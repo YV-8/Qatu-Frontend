@@ -46,11 +46,10 @@ Cada vista del mock mapeada a los endpoints del contrato versionado
 | SELLER REQUEST (tabla NAME/DATE/STATUS/ACTION) | `GET /seller-requests` · `PATCH /seller-requests/{requestId}` (`action: approve|deny`) |
 | MANAGE USER (USERS/CLIENTES) | `GET /users` · `GET /users/{userId}` · `PATCH /users/{userId}` |
 
-## Probar contra el mock local
+## Probar contra el mock
 
 ```bash
-# 1. Arrancar el mock (puerto 4500)
-postman mock run postman/mocks/qatu-ecommerce/config.yaml
+# 1. Usar el mock publicado en el workspace team "Qatu Capstone - API" (Mock Server de Postman)
 
 # 2. Login para obtener token (se guarda en la colección automáticamente)
 POST /auth/login {"email": "ana@qatu.example.com", "password": "secreto123"}
