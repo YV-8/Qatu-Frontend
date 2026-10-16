@@ -1,93 +1,141 @@
-# Qatu_Frontend
+# Qatu Frontend
 
+Single-page application (SPA) for the Qatu marketplace, built with **vanilla JavaScript** and **Vite**, following the **MVVM** architecture.
 
+The platform has three user profiles: **buyer**, **seller**, and **admin**. A buyer can request to become a seller, and an admin approves or rejects the request.
 
-## Getting started
+## Requirements
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- Node.js 20 or higher
+- npm
+- Git
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Quick start (under 15 minutes)
 
-## Add your files
+```bash
+git clone <repository-url>
+cd qatu-frontend
+npm install
+cp .env.example .env.development
+```
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Open `.env.development`, fill in the values (see the variables table below), and run:
+
+```bash
+npm run dev
+```
+
+The app runs at `http://localhost:5173`. If you see the text `Qatu - ambiente: local`, everything is working.
+
+## Environment variables
+
+Each environment has its own file in the project root. **Only `.env.example` is committed to Git**; the others are listed in `.gitignore`.
+
+| File | Environment | Used by |
+|---|---|---|
+| `.env.example` | Template without real values | Copied to create the others |
+| `.env.development` | Local | `npm run dev` |
+| `.env.staging` | Staging | `npm run build:staging` |
+| `.env.production` | Production | `npm run build:production` |
+
+To create them:
+
+```bash
+cp .env.example .env.development
+cp .env.example .env.staging
+cp .env.example .env.production
+```
+
+| Variable | Description | Example |
+|---|---|---|
+| `VITE_APP_ENV` | Environment name (`local`, `staging`, `production`) | `local` |
+| `VITE_APP_NAME` | Application name | `Qatu` |
+| `VITE_API_BASE_URL` | Backend base URL | `http://localhost:3000/api/v1` |
+| `VITE_SUPABASE_URL` | Supabase project URL | `https://xxxx.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | Supabase public (anon) key | `eyJ...` |
+| `VITE_ENABLE_DEBUG_LOGS` | Console logs (`false` in production) | `true` |
+
+Supabase values are found under *Project Settings → API*. Staging and production values are shared by the team through a private channel, never through Git.
+
+### Security
+
+- Everything in a frontend is visible in the browser, so only variables that are public by design belong here.
+- **Never** add the `service_role` key, database credentials, or third-party secrets to this project.
+- Vite only exposes variables prefixed with `VITE_`.
+- `src/config/env.js` is the only file that reads environment variables; the rest of the code imports `env` from it.
+
+## Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Starts the dev server using `.env.development` |
+| `npm run validate-env -- <staging\|production>` | Checks that all required variables are set |
+| `npm run build:staging` | Validates and builds using `.env.staging` |
+| `npm run build:production` | Validates and builds using `.env.production` |
+| `npm run preview` | Serves the contents of `dist/` locally |
+
+If a variable is missing, the build stops and tells you which one.
+
+## Project structure
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_frontend.git
-git branch -M main
-git push -uf origin main
+qatu-frontend/
+├── .env.example
+├── .gitignore
+├── README.md
+├── index.html
+├── package.json
+├── vite.config.js
+├── public/                  # static files (favicon, fixed images)
+├── docs/adr/                # architecture decision records
+├── scripts/
+│   └── validate-env.js      # fails the build if a variable is missing
+└── src/
+    ├── main.js              # entry point
+    ├── config/env.js        # only place that reads import.meta.env
+    ├── core/
+    │   ├── router.js        # SPA routing and role-based guards
+    │   ├── observable.js    # View <-> ViewModel binding
+    │   └── http-client.js   # fetch wrapper with per-environment base URL
+    ├── models/              # entities (Product, User, SellerRequest)
+    ├── services/            # API and Supabase access
+    ├── viewmodels/          # state and commands for each screen
+    ├── views/
+    │   ├── buyer/
+    │   ├── seller/
+    │   └── admin/
+    └── styles/main.css      # design tokens and base styles
 ```
 
-## Integrate with your tools
+## MVVM architecture
 
-* [Set up project integrations](https://gitlab.com/jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_frontend/-/settings/integrations)
+| Layer | Folder | Responsibility | Must not |
+|---|---|---|---|
+| Model | `models/` | Entities and business rules | Touch the DOM |
+| View | `views/` | Render HTML and capture events | Contain business logic |
+| ViewModel | `viewmodels/` | State and commands of a screen | Touch the DOM or call `fetch` |
+| Services | `services/` | Talk to the backend and Supabase | Know about views |
+| Core | `core/` | Router, observable, and HTTP client | Contain Qatu-specific logic |
 
-## Collaborate with your team
+Flow: **View → ViewModel → Service → backend**. The response updates the ViewModel state, and the View re-renders because it is subscribed to the ViewModel through `observable.js`.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Routes are protected by role (`buyer`, `seller`, `admin`) in `core/router.js`. This is a UX measure only: real authorization is enforced by the backend.
 
-## Test and Deploy
+## Styles
 
-Use the built-in continuous integration in GitLab.
+`src/styles/main.css` defines the design tokens (black, white, green, and light blue colors; typography; spacing). Always use `var(--...)` instead of hard-coded values.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## Workflow
 
-***
+- Branches: `feature/*` → `develop` → `main`.
+- Commit format: `type(scope): description`, for example `feat(config): add env loader`.
+- Types used: `feat`, `fix`, `chore`, `docs`, `style`, `refactor`.
 
-# Editing this README
+## Troubleshooting
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+| Symptom | Cause and fix |
+|---|---|
+| `Falta la variable de entorno: ...` | Fill in that key in your `.env.development` |
+| `Faltan variables para "staging"` | Fill in `.env.staging` |
+| `Missing script` | You are outside the project folder; `cd` into `qatu-frontend` |
+| Blank page | Check the browser console and make sure `index.html` has `<div id="app">` |
