@@ -1,0 +1,31 @@
+$kind: http-request
+name: Login
+description: Vista "Login" del mock. Guarda el JWT en la variable de colección `token`.
+method: POST
+url: '{{base_url}}/auth/login'
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "ana@qatu.example.com",
+      "password": "secreto123"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Login devuelve 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("La respuesta tiene token y user", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("token");
+        pm.expect(body.user).to.have.property("role");
+      });
+      if (pm.response.code === 200) {
+        pm.collectionVariables.set("token", pm.response.json().token);
+      }

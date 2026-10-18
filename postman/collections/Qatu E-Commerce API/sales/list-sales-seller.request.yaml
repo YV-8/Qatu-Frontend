@@ -1,0 +1,23 @@
+$kind: http-request
+name: List sales (seller)
+description: Vista "historial de ventas view" del mock. Requiere rol seller.
+method: GET
+url: '{{base_url}}/sales?page=1&limit=20'
+order: 1000
+queryParams:
+  - key: page
+    value: '1'
+  - key: limit
+    value: '20'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Historial de ventas devuelve 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("La respuesta es paginada (data + meta)", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("data").that.is.an("array");
+        pm.expect(body.meta).to.have.all.keys("page", "limit", "total");
+      });

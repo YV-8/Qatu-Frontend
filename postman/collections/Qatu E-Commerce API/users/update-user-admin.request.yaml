@@ -1,0 +1,25 @@
+$kind: http-request
+name: Update user (admin)
+description: Gestión de usuarios (p. ej. cambiar rol). Vista "MANAGE USER" del mock.
+method: PATCH
+url: '{{base_url}}/users/:userId'
+order: 3000
+pathVariables:
+  - key: userId
+    value: 'usr_01HBX9'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "role": "seller"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Usuario actualizado devuelve 200", function () {
+        pm.response.to.have.status(200);
+      });

@@ -1,0 +1,3 @@
+$kind: collection
+name: Seller Requests
+description: Solicitudes para ser vendedor (vista SELLER REQUEST del mock; buyer solicita, admin decide).

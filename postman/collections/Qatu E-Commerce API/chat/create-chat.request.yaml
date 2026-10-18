@@ -1,0 +1,27 @@
+$kind: http-request
+name: Create chat
+description: Abre una conversación con otro participante (p. ej. buyer contacta al seller desde un producto).
+method: POST
+url: '{{base_url}}/chats'
+order: 4000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "participantId": "usr_01HBX9"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Conversación creada devuelve 201", function () {
+        pm.response.to.have.status(201);
+      });
+      pm.test("La conversación tiene id y participants", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("id");
+        pm.expect(body).to.have.property("participants").that.is.an("array");
+      });

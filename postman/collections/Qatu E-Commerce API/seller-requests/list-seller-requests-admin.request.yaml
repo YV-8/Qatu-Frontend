@@ -1,0 +1,28 @@
+$kind: http-request
+name: List seller requests (admin)
+description: Tabla del mock con columnas NAME, DATE REQUEST, STATUS y ACTION. Requiere rol admin.
+method: GET
+url: '{{base_url}}/seller-requests?status=PENDING&page=1&limit=20'
+order: 2000
+queryParams:
+  - key: status
+    value: PENDING
+    description: 'Filtrar por estado: PENDING, APPROVED, DENIED'
+  - key: page
+    value: '1'
+  - key: limit
+    value: '20'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Solicitudes devuelve 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("Cada solicitud tiene userName, dateRequest y status", function () {
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("data").that.is.an("array");
+        body.data.forEach(function (request) {
+          pm.expect(request).to.have.all.keys("id", "userId", "userName", "dateRequest", "status");
+        });
+      });
