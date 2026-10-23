@@ -1,5 +1,5 @@
-import '../ components/cart/cart-item';
-import cartViewCss from '../styles/cart-view.css?inline';
+import '../../components/cart/cart-item';
+import cartViewCss from './cart-view.css?inline';
 
 const currency = new Intl.NumberFormat('en-MX', {
   style: 'currency',
