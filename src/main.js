@@ -34,6 +34,14 @@ const routes = [
     },
   },
   {
+    pattern: '/products',
+    handler: () => {
+      const vm = createCatalogVm();
+      mount((root) => renderCatalog(root, vm));
+      vm.load(1);
+    },
+  },
+  {
     pattern: '/products/:id',
     handler: ({ id }) => {
       const vm = createProductDetailVm();
