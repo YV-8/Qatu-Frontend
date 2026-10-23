@@ -19,6 +19,7 @@ span {
   font-size: 22px;
   font-weight: 600;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 640px) {
