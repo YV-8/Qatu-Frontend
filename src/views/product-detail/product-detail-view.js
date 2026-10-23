@@ -2,8 +2,18 @@ import './product-detail-view.css';
 import { createBreadcrumbs } from '../../components/breadcrumbs/breadcrumbs.js';
 import { createImageGallery } from '../../components/image-gallery/image-gallery.js';
 import { createAvailabilityBadge } from '../../components/badge/badge.js';
-import { formatPrice } from '../../components/product-card/product-card.js';
+import { createRating } from '../../components/rating/rating.js';
+import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
+
+/** Devuelve nombres de categoría para un valor individual o un arreglo. */
+function categoryNamesOf(category) {
+  const source = Array.isArray(category) ? category : [category];
+  return [...new Set(source.map((item) => {
+    if (typeof item === 'string') return item.trim();
+    return String(item?.name ?? item?.title ?? '').trim();
+  }).filter(Boolean))];
+}
 
 /**
  * Pantalla de detalle de producto (FE-US-13).
@@ -61,17 +71,15 @@ export function renderProductDetail(root, vm) {
 
   /** Detalle completo: migas + galería + información de compra. */
   function renderReady(product, images) {
-    const categoryName =
-      typeof product.category === 'string'
-        ? product.category
-        : (product.category?.name ?? 'Sin categoría');
+    const categories = categoryNamesOf(product.category);
+    const primaryCategory = categories[0] || 'Sin categoría';
 
     const wrap = document.createElement('div');
 
     wrap.append(
       createBreadcrumbs([
         { label: 'Inicio', href: '/' },
-        { label: categoryName, href: '/' },
+        { label: primaryCategory, href: '/products' },
         { label: product.name || 'Producto', current: true },
       ])
     );
@@ -95,15 +103,27 @@ export function renderProductDetail(root, vm) {
     title.textContent = product.name || 'Sin nombre';
     info.append(title);
 
+    const rating = createRating(product.rating);
+    if (rating) {
+      rating.classList.add('rating--detail');
+      info.append(rating);
+    }
+
     const price = document.createElement('p');
     price.className = 'product-detail__price';
     price.textContent = formatPrice(product.price);
     info.append(price);
 
-    const chip = document.createElement('span');
-    chip.className = 'product-detail__category';
-    chip.textContent = categoryName;
-    info.append(chip);
+    const categoryList = document.createElement('div');
+    categoryList.className = 'product-detail__categories';
+    categoryList.setAttribute('aria-label', 'Categorías');
+    (categories.length ? categories : ['Sin categoría']).forEach((category) => {
+      const chip = document.createElement('span');
+      chip.className = 'product-detail__category';
+      chip.textContent = category;
+      categoryList.append(chip);
+    });
+    info.append(categoryList);
 
     const description = document.createElement('p');
     description.className = 'product-detail__description';
