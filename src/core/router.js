@@ -11,6 +11,21 @@
  */
 
 /**
+ * Decodifica un segmento de ruta; si el percent-encoding está malformado
+ * (ej. "%zz") devuelve el valor crudo en vez de lanzar URIError.
+ *
+ * @param {string} value Segmento crudo de la URL.
+ * @returns {string} Valor decodificado o crudo.
+ */
+function safeDecode(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
  * Coincide un pathname contra un patrón de ruta.
  *
  * @param {string} pattern Patrón con `:param` o `*`.
@@ -27,7 +42,7 @@ function matchPattern(pattern, pathname) {
     const expected = patternParts[i];
     const actual = pathParts[i];
     if (expected.startsWith(':')) {
-      params[expected.slice(1)] = decodeURIComponent(actual);
+      params[expected.slice(1)] = safeDecode(actual);
     } else if (expected !== actual) {
       return null;
     }
