@@ -27,3 +27,10 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Windows (tu entorno)
+Thumbs.db
+Desktop.ini
+
+# Cobertura de tests (cuando entre el runner)
+coverage

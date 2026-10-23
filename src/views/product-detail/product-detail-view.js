@@ -1,0 +1,171 @@
+import './product-detail-view.css';
+import { createBreadcrumbs } from '../../components/breadcrumbs/breadcrumbs.js';
+import { createImageGallery } from '../../components/image-gallery/image-gallery.js';
+import { createAvailabilityBadge } from '../../components/badge/badge.js';
+import { createRating } from '../../components/rating/rating.js';
+import { formatPrice } from '../../utils/format-price.js';
+import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
+
+/** Devuelve nombres de categoría para un valor individual o un arreglo. */
+function categoryNamesOf(category) {
+  const source = Array.isArray(category) ? category : [category];
+  return [...new Set(source.map((item) => {
+    if (typeof item === 'string') return item.trim();
+    return String(item?.name ?? item?.title ?? '').trim();
+  }).filter(Boolean))];
+}
+
+/**
+ * Pantalla de detalle de producto (FE-US-13).
+ *
+ * Renderiza migas de pan, galería, información de compra y los estados
+ * loading / error; al obtener `notfound` navega a la pantalla 404
+ * (la suscripción la arma el orquestador en main.js).
+ *
+ * @param {HTMLElement} root Contenedor (por ejemplo #app).
+ * @param {{state: Observable, load: Function}} vm ViewModel del detalle.
+ * @returns {() => void} Función que desuscribe la vista.
+ */
+export function renderProductDetail(root, vm) {
+  const section = document.createElement('article');
+  section.className = 'product-detail';
+  section.innerHTML = '<div data-content></div>';
+  root.replaceChildren(section);
+
+  const content = section.querySelector('[data-content]');
+
+  /** Estado de carga: esqueleto + mensaje accesible. */
+  function renderLoading() {
+    const wrap = document.createElement('div');
+    wrap.className = 'product-detail__loading';
+    const skeleton = document.createElement('div');
+    skeleton.className = 'product-detail__skeleton';
+    skeleton.setAttribute('aria-hidden', 'true');
+    const message = document.createElement('p');
+    message.className = 'product-detail__message';
+    message.setAttribute('role', 'status');
+    message.textContent = 'Cargando producto…';
+    wrap.append(skeleton, message);
+    return wrap;
+  }
+
+  /** Estado de error de red/servidor con reintento. */
+  function renderError(detail) {
+    const box = document.createElement('div');
+    box.className = 'product-detail__state product-detail__state--error';
+    box.setAttribute('role', 'alert');
+    const title = document.createElement('p');
+    title.className = 'product-detail__state-title';
+    title.textContent = 'No pudimos cargar el producto';
+    const message = document.createElement('p');
+    message.className = 'product-detail__state-detail';
+    message.textContent = detail;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'product-detail__retry';
+    retry.textContent = 'Reintentar';
+    retry.addEventListener('click', () => vm.retry());
+    box.append(title, message, retry);
+    return box;
+  }
+
+  /** Detalle completo: migas + galería + información de compra. */
+  function renderReady(product, images) {
+    const categories = categoryNamesOf(product.category);
+    const primaryCategory = categories[0] || 'Sin categoría';
+
+    const wrap = document.createElement('div');
+
+    wrap.append(
+      createBreadcrumbs([
+        { label: 'Inicio', href: '/' },
+        { label: primaryCategory, href: '/products' },
+        { label: product.name || 'Producto', current: true },
+      ])
+    );
+
+    const layout = document.createElement('div');
+    layout.className = 'product-detail__layout';
+    layout.append(createImageGallery(images, product.name));
+
+    const info = document.createElement('div');
+    info.className = 'product-detail__info';
+
+    const availability = createAvailabilityBadge(product);
+    if (availability) {
+      availability.classList.add('badge--detail');
+      availability.classList.add('product-detail__availability');
+      info.append(availability);
+    }
+
+    const title = document.createElement('h1');
+    title.className = 'product-detail__title';
+    title.textContent = product.name || 'Sin nombre';
+    info.append(title);
+
+    const rating = createRating(product.rating);
+    if (rating) {
+      rating.classList.add('rating--detail');
+      info.append(rating);
+    }
+
+    const price = document.createElement('p');
+    price.className = 'product-detail__price';
+    price.textContent = formatPrice(product.price);
+    info.append(price);
+
+    const categoryList = document.createElement('div');
+    categoryList.className = 'product-detail__categories';
+    categoryList.setAttribute('aria-label', 'Categorías');
+    (categories.length ? categories : ['Sin categoría']).forEach((category) => {
+      const chip = document.createElement('span');
+      chip.className = 'product-detail__category';
+      chip.textContent = category;
+      categoryList.append(chip);
+    });
+    info.append(categoryList);
+
+    const description = document.createElement('p');
+    description.className = 'product-detail__description';
+    description.textContent = product.description || 'Sin descripción.';
+    info.append(description);
+
+    if (product.seller?.name) {
+      const seller = document.createElement('p');
+      seller.className = 'product-detail__seller';
+      seller.textContent = `Vendido por ${product.seller.name}`;
+      info.append(seller);
+    }
+
+    const back = document.createElement('a');
+    back.className = 'product-detail__back';
+    back.href = '/';
+    back.textContent = '← Volver al catálogo';
+    info.append(back);
+
+    layout.append(info);
+    wrap.append(layout);
+    return wrap;
+  }
+
+  /** Pinta el estado actual del viewmodel. */
+  function render(state) {
+    switch (state.status) {
+      case DETAIL_STATUS.LOADING:
+        content.replaceChildren(renderLoading());
+        break;
+      case DETAIL_STATUS.ERROR:
+        content.replaceChildren(renderError(state.error));
+        break;
+      case DETAIL_STATUS.READY:
+        content.replaceChildren(renderReady(state.product, state.images));
+        break;
+      default:
+        // notfound lo maneja el orquestador (navega a la pantalla 404)
+        content.replaceChildren(renderLoading());
+    }
+  }
+
+  render(vm.state.value);
+  return vm.state.subscribe(render);
+}
