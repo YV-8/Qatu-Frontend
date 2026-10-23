@@ -1,5 +1,5 @@
 import { Observable } from '../core/observable.js';
-import { productsService } from '../services/products-service.js';
+import { productModel } from '../models/product-model.js';
 
 /**
  * Estados posibles del catálogo (AC: loading, error y empty).
@@ -19,11 +19,11 @@ export const CATALOG_STATUS = Object.freeze({
  *
  * @param {Object} [options] Opciones inyectables (para tests/demo).
  * @param {Function} [options.listProducts] Implementación de listado
- *   compatible con `productsService.list` (por defecto, el service real).
+ *   compatible con `productModel.list` (por defecto, el modelo de productos).
  * @param {number} [options.limit] Tamaño de página por defecto.
  * @returns {{state: Observable, load: Function, goToPage: Function, retry: Function}}
  */
-export function createCatalogVm({ listProducts = productsService.list, limit = 12 } = {}) {
+export function createCatalogVm({ listProducts = productModel.list, limit = 12 } = {}) {
   const state = new Observable({
     status: CATALOG_STATUS.LOADING,
     products: [],

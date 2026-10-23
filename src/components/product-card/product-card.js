@@ -1,36 +1,13 @@
 import './product-card.css';
+import { createAvailabilityBadge } from '../badge/badge.js';
+import { createRating } from '../rating/rating.js';
+import { formatPrice } from '../../utils/format-price.js';
 
-/**
- * Moneda por defecto mientras el contrato no expone currency
- * (pendiente de confirmar con el equipo/backend).
- */
-const DEFAULT_CURRENCY = 'USD';
-const LOCALE = 'es-AR';
+// Mantiene la API pública histórica del componente sin duplicar la utilidad.
+export { formatPrice } from '../../utils/format-price.js';
 
-/**
- * Formatea un precio como moneda legible ($ 199,99).
- *
- * @param {number|string} price Precio del producto.
- * @param {string} [currency] Código ISO de moneda (por defecto USD).
- * @returns {string} Precio formateado o "—" si el valor no es numérico.
- */
-export function formatPrice(price, currency = DEFAULT_CURRENCY) {
-  const amount = Number(price);
-  if (!Number.isFinite(amount)) return '—';
-  try {
-    return new Intl.NumberFormat(LOCALE, { style: 'currency', currency }).format(amount);
-  } catch {
-    return `$${amount.toFixed(2)}`;
-  }
-}
-
-/**
- * Normaliza la categoría del contrato: puede venir como string u objeto.
- *
- * @param {string|Object|undefined} category Categoría del producto.
- * @returns {string} Nombre visible de la categoría (posiblemente vacío).
- */
-function normalizeCategory(category) {
+/** Convierte una categoría string u objeto en un nombre visible. */
+function categoryNameOf(category) {
   if (typeof category === 'string') return category.trim();
   if (category && typeof category === 'object') {
     return String(category.name ?? category.title ?? '').trim();
@@ -38,30 +15,17 @@ function normalizeCategory(category) {
   return '';
 }
 
-/**
- * Deriva el estado de disponibilidad desde el stock del contrato.
- *
- * @param {Object} product Producto del contrato.
- * @returns {{label: string, tone: 'ok'|'out'}|null} Badge a mostrar, o null
- *   si el backend no informa stock (no se inventa disponibilidad).
- */
-function availabilityOf(product) {
-  const stock = product?.stock;
-  if (typeof stock !== 'number') return null;
-  return stock > 0
-    ? { label: 'Disponible', tone: 'ok' }
-    : { label: 'Agotado', tone: 'out' };
+/** Acepta una categoría individual o un arreglo sin duplicados. */
+function categoryNamesOf(category) {
+  const categories = Array.isArray(category) ? category : [category];
+  return [...new Set(categories.map(categoryNameOf).filter(Boolean))];
 }
 
 /**
- * Crea una tarjeta de producto del catálogo (FE-US-12).
+ * Crea una tarjeta enlazada al detalle del producto.
  *
- * Muestra nombre, precio con moneda, categoría y estado de disponibilidad.
- * Todo el texto de usuario se asigna con textContent (sin HTML del dato).
- *
- * @param {Object} product Producto del contrato
- *   { id, name, description, price, seller, category, stock? }.
- * @returns {HTMLElement} Elemento <article class="product-card">.
+ * @param {Object} product Producto entregado por ProductModel.
+ * @returns {HTMLElement} Elemento article listo para el catálogo.
  */
 export function createProductCard(product) {
   const card = document.createElement('article');
@@ -71,26 +35,60 @@ export function createProductCard(product) {
   link.className = 'product-card__link';
   link.href = `/products/${encodeURIComponent(product.id)}`;
 
-  const category = normalizeCategory(product.category);
-  if (category) {
-    const chip = document.createElement('span');
-    chip.className = 'product-card__category';
-    chip.textContent = category;
-    link.append(chip);
+  const availability = createAvailabilityBadge(product);
+  if (product.photo) {
+    const media = document.createElement('div');
+    media.className = 'product-card__media';
+
+    const image = document.createElement('img');
+    image.className = 'product-card__image';
+    image.src = product.photo;
+    image.alt = product.name ? `Fotografía de ${product.name}` : 'Fotografía del producto';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.addEventListener('error', () => {
+      media.classList.add('product-card__media--error');
+      image.remove();
+    }, { once: true });
+    media.append(image);
+
+    if (availability) {
+      availability.classList.add('badge--overlay');
+      media.append(availability);
+    }
+    link.append(media);
+  } else if (availability) {
+    link.append(availability);
   }
 
-  const availability = availabilityOf(product);
-  if (availability) {
-    const badge = document.createElement('span');
-    badge.className = `product-card__badge product-card__badge--${availability.tone}`;
-    badge.textContent = availability.label;
-    link.append(badge);
+  const categories = categoryNamesOf(product.category);
+  if (categories.length) {
+    const categoryList = document.createElement('div');
+    categoryList.className = 'product-card__categories';
+    categoryList.setAttribute('aria-label', 'Categorías');
+    categories.forEach((category) => {
+      const chip = document.createElement('span');
+      chip.className = 'product-card__category';
+      chip.textContent = category;
+      categoryList.append(chip);
+    });
+    link.append(categoryList);
   }
 
   const name = document.createElement('h3');
   name.className = 'product-card__name';
   name.textContent = product.name || 'Sin nombre';
   link.append(name);
+
+  if (product.description) {
+    const description = document.createElement('p');
+    description.className = 'product-card__description';
+    description.textContent = product.description;
+    link.append(description);
+  }
+
+  const rating = createRating(product.rating);
+  if (rating) link.append(rating);
 
   const price = document.createElement('p');
   price.className = 'product-card__price';
