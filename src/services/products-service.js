@@ -40,4 +40,17 @@ export const productsService = {
     params.set('limit', String(limit));
     return http.get(`/products?${params}`);
   },
+
+  /**
+   * Obtiene el detalle de un producto por su id (FE-US-13).
+   *
+   * @param {string} productId Identificador del producto (ej. "prd_01").
+   * @returns {Promise<Object>} Producto completo del contrato
+   *   { id, name, description, price, stock?, photo?, category, seller }.
+   * @throws {Error} `HTTP 404` cuando el producto no existe.
+   * @throws {Error} `HTTP <status>` para otros fallos del backend.
+   */
+  getById(productId) {
+    return http.get(`/products/${encodeURIComponent(productId)}`);
+  },
 };
