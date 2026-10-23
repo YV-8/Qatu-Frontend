@@ -1,5 +1,5 @@
 import { Observable } from '../core/observable.js';
-import { productsService } from '../services/products-service.js';
+import { productModel } from '../models/product-model.js';
 
 /**
  * Estados posibles de la pantalla de detalle (FE-US-13).
@@ -33,10 +33,10 @@ export function imagesOf(product) {
  *
  * @param {Object} [options] Opciones inyectables (para tests/demo).
  * @param {Function} [options.getProduct] Implementación compatible con
- *   `productsService.getById`.
+ *   `productModel.getById`.
  * @returns {{state: Observable, load: Function}}
  */
-export function createProductDetailVm({ getProduct = productsService.getById } = {}) {
+export function createProductDetailVm({ getProduct = productModel.getById } = {}) {
   const state = new Observable({
     status: DETAIL_STATUS.LOADING,
     product: null,
