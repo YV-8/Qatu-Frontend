@@ -3,52 +3,51 @@
 :root {
   /* ---------- Paleta base ---------- */
 
-  /* Neutral */
-  --black: #0b0f0e;
+  --artisan-cream: #f3e8d2;
+  --clay-red: #b74432;
+  --nopal-green: #3f7654;
+  --andean-ochre: #d9a52e;
+  --talavera-blue: #367d91;
+  --charcoal-black: #292d29;
+
+  --black: var(--charcoal-black);
   --white: #ffffff;
-
-  --gray-50: #f9fafb;
-  --gray-100: #f3f4f6;
-  --gray-200: #e5e7eb;
-  --gray-300: #d1d5db;
-  --gray-400: #9ca3af;
-  --gray-500: #6b7280;
-  --gray-600: #4b5563;
-  --gray-700: #374151;
-  --gray-800: #1f2937;
-  --gray-900: #111827;
-
-  /*green */
-  --green-50: #f0fdf4;
-  --green-100: #dcfce7;
-  --green-200: #bbf7d0;
-  --green-400: #4ade80;
-  --green-500: #22c55e;
-  --green-600: #16a34a;
-  --green-700: #15803d;
-  --green-800: #166534;
-
-  /* Blue/ skyblue  */
-  --sky-50: #f0f9ff;
-  --sky-100: #e0f2fe;
-  --sky-200: #bae6fd;
-  --sky-400: #38bdf8;
-  --sky-500: #0ea5e9;
-  --sky-600: #0284c7;
-  --sky-700: #0369a1;
-
-  /* State */
-  --red-100: #fee2e2;
-  --red-600: #dc2626;
-  --red-700: #b91c1c;
-  --amber-100: #fef3c7;
-  --amber-500: #f59e0b;
-  --amber-700: #b45309;
+  --gray-50: var(--artisan-cream);
+  --gray-100: #eee1c8;
+  --gray-200: #dfd2ba;
+  --gray-300: #c9bea8;
+  --gray-400: #9d9585;
+  --gray-500: #777367;
+  --gray-600: #5b5c52;
+  --gray-700: #444941;
+  --gray-800: #343a34;
+  --gray-900: var(--charcoal-black);
+  --green-50: #e7efe8;
+  --green-100: #d4e3d7;
+  --green-200: #b6d0bd;
+  --green-400: #72a382;
+  --green-500: #568969;
+  --green-600: var(--nopal-green);
+  --green-700: #315f43;
+  --green-800: #264b35;
+  --sky-50: #e7f0f2;
+  --sky-100: #d2e5e9;
+  --sky-200: #b2d2da;
+  --sky-400: #70a9b7;
+  --sky-500: #4d91a2;
+  --sky-600: var(--talavera-blue);
+  --sky-700: #286678;
+  --red-100: #f3dfda;
+  --red-600: var(--clay-red);
+  --red-700: #963729;
+  --amber-100: #f5ebcc;
+  --amber-500: var(--andean-ochre);
+  --amber-700: #9c741e;
 
   /* ---------- Tokens semánticos (los que se usan en los componentes) ---------- */
 
   /* Background */
-  --color-bg: var(--white);
+  --color-bg: var(--artisan-cream);
   --color-surface: var(--gray-50);
   --color-surface-alt: var(--gray-100);
   --color-inverse-bg: var(--black);
@@ -66,19 +65,19 @@
   --color-border-strong: var(--gray-400);
 
   /* accions */
-  --color-primary: var(--green-600);
-  --color-primary-hover: var(--green-700);
-  --color-primary-soft: var(--green-100);
-  --color-secondary: var(--sky-400);
-  --color-secondary-hover: var(--sky-600);
-  --color-secondary-soft: var(--sky-100);
+  --color-primary: var(--clay-red);
+  --color-primary-hover: var(--red-700);
+  --color-primary-soft: var(--red-100);
+  --color-secondary: var(--nopal-green);
+  --color-secondary-hover: var(--green-700);
+  --color-secondary-soft: var(--green-100);
 
   /* Feedback */
-  --color-success: var(--green-600);
+  --color-success: var(--nopal-green);
   --color-success-soft: var(--green-100);
   --color-info: var(--sky-600);
   --color-info-soft: var(--sky-100);
-  --color-warning: var(--amber-500);
+  --color-warning: var(--andean-ochre);
   --color-warning-soft: var(--amber-100);
   --color-danger: var(--red-600);
   --color-danger-hover: var(--red-700);
@@ -87,7 +86,7 @@
   /* Interactions */
   --color-disabled-bg: var(--gray-200);
   --color-disabled-text: var(--gray-400);
-  --color-focus-ring: var(--sky-400);
+  --color-focus-ring: var(--talavera-blue);
 
   /* ---------- Typography ---------- */
   --font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -187,6 +186,22 @@ body {
   color: var(--color-text);
   background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
+}
+
+.app-layout {
+  display: grid;
+  min-height: calc(100vh - 72px);
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.app-content {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .app-layout {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
 }
 
 img,
