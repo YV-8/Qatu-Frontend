@@ -2,6 +2,7 @@ import './catalog-view.css';
 import { createProductCard } from '../../components/product-card/product-card.js';
 import { createPagination } from '../../components/pagination/pagination.js';
 import { CATALOG_STATUS } from '../../viewmodels/catalog-vm.js';
+import { createCatalogToolbar } from './catalog-toolbar.js';
 
 /**
  * Pantalla del catálogo general de productos (FE-US-12).
@@ -28,6 +29,8 @@ export function renderCatalog(root, vm) {
 
   const content = section.querySelector('[data-content]');
   const summary = section.querySelector('[data-summary]');
+  const toolbar = createCatalogToolbar(vm);
+  content.before(toolbar.element);
 
   /**
    * Tarjetas esqueleto mostradas mientras carga la página.
@@ -82,16 +85,20 @@ export function renderCatalog(root, vm) {
    *
    * @returns {HTMLElement} Bloque de lista vacía.
    */
-  function renderEmpty() {
+  function renderEmpty(hasFilters) {
     const box = document.createElement('div');
     box.className = 'catalog__state';
     box.setAttribute('role', 'status');
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
-    title.textContent = 'No se encontraron productos';
+    title.textContent = hasFilters
+      ? 'Sin resultados para tu búsqueda'
+      : 'No se encontraron productos';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
-    message.textContent = 'Probá volver más tarde o con otros filtros.';
+    message.textContent = hasFilters
+      ? 'Probá con otras palabras o quitá algún filtro.'
+      : 'Probá volver más tarde o con otros filtros.';
     box.append(title, message);
     return box;
   }
@@ -103,6 +110,7 @@ export function renderCatalog(root, vm) {
    * @param {{page: number, totalPages: number, total: number}} meta Paginación.
    * @returns {HTMLElement} Contenedor listo.
    */
+  
   function renderReady(products, meta) {
     const grid = document.createElement('div');
     grid.className = 'catalog__grid';
@@ -128,6 +136,7 @@ export function renderCatalog(root, vm) {
    *
    * @param {{status: string, products: Object[], meta: Object, error: string}} state Estado.
    */
+  const hasActiveFilters = (filters) => Object.values(filters ?? {}).some(Boolean);
   function render(state) {
     const hasSummary = state.status === CATALOG_STATUS.READY;
     summary.hidden = !hasSummary;
@@ -144,7 +153,7 @@ export function renderCatalog(root, vm) {
         content.replaceChildren(renderError(state.error));
         break;
       case CATALOG_STATUS.EMPTY:
-        content.replaceChildren(renderEmpty());
+        content.replaceChildren(renderEmpty(hasActiveFilters(state.filters)));
         break;
       default:
         content.replaceChildren(renderReady(state.products, state.meta));

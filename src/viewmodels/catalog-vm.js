@@ -10,6 +10,7 @@ export const CATALOG_STATUS = Object.freeze({
   EMPTY: 'empty',
   ERROR: 'error',
 });
+const EMPTY_FILTERS = Object.freeze({ search: '', category: '', author: '' });
 
 /**
  * Crea el ViewModel del catálogo de productos (FE-US-12).
@@ -29,6 +30,8 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
     error: null,
+    filters: { ...EMPTY_FILTERS },
+    options: { categories: [], authors: [] },
   });
 
   // Correlación de peticiones: evita que una respuesta vieja pise a la nueva.
@@ -46,6 +49,40 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     return { page, limit: pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
   }
 
+  function activeFilters(filters) {
+    return Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+  }
+
+  function toOption(raw) {
+    if (raw == null || raw === '') return null;
+
+    if (typeof raw === 'object') {
+      const label = raw.name ?? raw.label ?? raw.title ?? raw.id;
+      const value = raw.id ?? raw.slug ?? label;
+      return label == null ? null : { value: String(value), label: String(label) };
+    }
+
+    return { value: String(raw), label: String(raw) };
+  }
+
+  function mergeOptions(current, products) {
+    const categories = new Map(current.categories.map((option) => [option.value, option]));
+    const authors = new Map(current.authors.map((option) => [option.value, option]));
+
+    for (const product of products) {
+      const category = toOption(product.category);
+      const author = toOption(product.author);
+      if (category) categories.set(category.value, category);
+      if (author) authors.set(author.value, author);
+    }
+
+    if (categories.size === current.categories.length && authors.size === current.authors.length) {
+      return current;
+    }
+
+    const sorted = (map) => [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
+    return { categories: sorted(categories), authors: sorted(authors) };
+  }
   /**
    * Carga una página del catálogo, dejando el estado en loading mientras
    * espera y en ready/empty/error según el resultado.
@@ -57,13 +94,16 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     const requestId = ++latestRequest;
     state.set({ ...state.value, status: CATALOG_STATUS.LOADING, error: null });
     try {
-      const response = await listProducts({ page, limit });
+      const response = await listProducts({page, limit,
+        ...activeFilters(state.value.filters),});
       if (requestId !== latestRequest) return; // respuesta obsoleta
       const products = Array.isArray(response?.data) ? response.data : [];
       state.set({
+        ...state.value,
         status: products.length ? CATALOG_STATUS.READY : CATALOG_STATUS.EMPTY,
         products,
         meta: normalizeMeta(response?.meta, page),
+        options: mergeOptions(state.value.options, products),
         error: null,
       });
     } catch (error) {
@@ -75,6 +115,13 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
         error: error?.message || 'Error desconocido',
       });
     }
+  }
+
+  function setFilter(name, value) {
+    const filters = state.value.filters;
+    if (filters[name] === value) return Promise.resolve();
+    state.set({ ...state.value, filters: { ...filters, [name]: value } });
+    return load(1);
   }
 
   return {
