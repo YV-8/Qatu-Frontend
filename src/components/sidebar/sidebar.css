@@ -1,29 +1,90 @@
-:host {
-  display: block;
-  width: 240px;
-  min-height: calc(100vh - 72px);
-  background: #dba4a4;
-  border-right: 1px solid var(--color-border, #c9bea8);
+:host { display: block; }
+
+nav {
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-4));
+  display:flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: calc(100vh - var(--header-height) - var(--space-8));
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: var(--side-var);
+  border: 1px solid #0000006c;
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;;
 }
 
-aside {
+.link {
+  position: relative;
   display: flex;
-  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  min-height: inherit;
-  width: 100%;
+  gap: var(--space-3);
+  margin-right: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  transition: background var(--transition-fast);
+}
+.link:hover { background: var(--gray-200); }
+
+.link.is-active {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
 }
 
-span {
-  font-size: 22px;
-  font-weight: 600;
+.link.is-locked {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+.link.is-locked:hover { background: transparent; }
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.label { flex: 1; }
+
+.badge {
+  min-width: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--white);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
   text-align: center;
-  overflow-wrap: anywhere;
 }
 
+/* Móvil: columna de 64px solo con íconos (coincide con .app-layout en main.css) */
 @media (max-width: 640px) {
-  :host {
-    width: 64px;
+  nav { padding: var(--space-3) 0; }
+
+  .link {
+    justify-content: center;
+    margin-right: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  /* Oculto a la vista, pero los lectores de pantalla lo siguen leyendo */
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .badge {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    min-width: 16px;
+    padding: 0 var(--space-1);
+    line-height: 1.4;
   }
 }
