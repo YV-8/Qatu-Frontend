@@ -1,23 +1,69 @@
+import { shadowBaseSheet } from '../../styles/shadow-base.js';
 import navbarCss from './navbar.css?inline';
 
 const navbarStyleSheet = new CSSStyleSheet();
 navbarStyleSheet.replaceSync(navbarCss);
 
+const ICON_USER = `
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>
+  </svg>`;
+
+const TEMPLATE = `
+  <header class="navbar" aria-label="Navigation bar">
+    <a href="/" data-link class="navbar__logo" aria-label="Qatu, ir al inicio">
+      <span class="navbar__logo-text">Qatu</span>
+    </a>
+    <div class="navbar__actions">
+      <a href="/login" data-link class="btn" id="login">Log in</a>
+      <a href="/signup" data-link class="btn" id="signup">Sign up</a>
+      <button type="button" class="navbar__profile" id="profile" aria-label="Perfil" disabled>
+        ${ICON_USER}
+      </button>
+    </div>
+  </header>`;
+
 class QatuNavbar extends HTMLElement {
+  #login;
+  #signup;
+  #profile;
+  #account = { isAuthenticated: false, userName: null };
+
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
+    this.shadowRoot.adoptedStyleSheets = [shadowBaseSheet, navbarStyleSheet];
+    this.shadowRoot.innerHTML = TEMPLATE;
 
-    const header = document.createElement('header');
-    header.setAttribute('aria-label', 'Navigation bar');
+    this.#login = this.shadowRoot.querySelector('#login');
+    this.#signup = this.shadowRoot.querySelector('#signup');
+    this.#profile = this.shadowRoot.querySelector('#profile');
 
-    const textexample = document.createElement('span');
-    textexample.textContent = 'navbar';
-    header.appendChild(textexample);
+    this.#apply();
+  }
 
-    this.shadowRoot.adoptedStyleSheets = [navbarStyleSheet];
-    this.shadowRoot.append(header);
+  get account() {
+    return this.#account;
+  }
+
+  set account(value) {
+    this.#account = value;
+    this.#apply();
+  }
+
+  #apply() {
+    const { isAuthenticated, userName } = this.#account;
+
+    this.#login.hidden = isAuthenticated;
+    this.#signup.hidden = isAuthenticated;
+    this.#profile.disabled = !isAuthenticated;
+    this.#profile.title = isAuthenticated
+      ? (userName ?? 'Mi perfil')
+      : 'Inicia sesión para ver tu perfil';
   }
 }
 
-customElements.define('qatu-navbar', QatuNavbar);
+if (!customElements.get('qatu-navbar')) {
+  customElements.define('qatu-navbar', QatuNavbar);
+}
