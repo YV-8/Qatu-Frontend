@@ -1,28 +1,38 @@
-export class CartViewModel {
-  constructor(model, view) {
-    this.model = model;
-    this.view = view;
-  }
+import { Observable } from '../core/observable.js';
+import { CartModel } from '../services/cart.model.js';
 
-  start() {
-    this.view.addEventListener('cart-action', (event) => {
-      const { action, id } = event.detail;
+export function createCartViewModel({ model = new CartModel() } = {}) {
+  const state = new Observable({
+    items: model.items,
+    itemCount: model.itemCount,
+    total: model.total,
+  });
 
-      if (action === 'increase') this.model.changeQuantity(id, 1);
-      if (action === 'decrease') this.model.changeQuantity(id, -1);
-      if (action === 'remove') this.model.removeItem(id);
-
-      this.render();
+  function updateState() {
+    state.set({
+      items: model.items,
+      itemCount: model.itemCount,
+      total: model.total,
     });
-
-    this.render();
   }
 
-  render() {
-    this.view.cart = {
-      items: this.model.items,
-      itemCount: this.model.itemCount,
-      total: this.model.total,
-    };
+  function handleAction({ action, id }) {
+    switch (action) {
+      case 'increase':
+        model.changeQuantity(id, 1);
+        break;
+      case 'decrease':
+        model.changeQuantity(id, -1);
+        break;
+      case 'remove':
+        model.removeItem(id);
+        break;
+      default:
+        throw new Error(`Unsupported cart action: ${action}`);
+    }
+
+    updateState();
   }
+
+  return { state, handleAction };
 }

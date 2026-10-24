@@ -1,8 +1,7 @@
 import './styles/main.css';
 import { env } from './config/env.js';
 import { Router } from './core/router.js';
-import { CartModel } from './services/cart.model.js';
-import { CartViewModel } from './viewmodels/cart-view-model.js';
+import { createCartViewModel } from './viewmodels/cart-view-model.js';
 import { createCatalogVm } from './viewmodels/catalog-vm.js';
 import { createProductDetailVm, DETAIL_STATUS } from './viewmodels/product-detail-vm.js';
 import { renderCatalog } from './views/catalog/catalog-view.js';
@@ -34,8 +33,14 @@ function mountView(render) {
 }
 
 const cartView = document.createElement('cart-view');
-const cartViewModel = new CartViewModel(new CartModel(), cartView);
-cartViewModel.start();
+const cartViewModel = createCartViewModel();
+cartView.addEventListener('cart-action', (event) => {
+  cartViewModel.handleAction(event.detail);
+});
+cartViewModel.state.subscribe((cart) => {
+  cartView.cart = cart;
+});
+cartView.cart = cartViewModel.state.value;
 
 let router;
 router = new Router({

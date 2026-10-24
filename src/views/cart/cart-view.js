@@ -1,10 +1,7 @@
 import '../../components/cart/cart-item';
 import cartViewCss from './cart-view.css?inline';
+import { formatPrice } from '../../utils/format-price.js';
 
-const currency = new Intl.NumberFormat('en-MX', {
-  style: 'currency',
-  currency: 'MXN',
-});
 const cartViewStyleSheet = new CSSStyleSheet();
 cartViewStyleSheet.replaceSync(cartViewCss);
 
@@ -112,7 +109,7 @@ class CartView extends HTMLElement {
     const totalLabel = document.createElement('span');
     totalLabel.textContent = 'Total';
     const totalValue = document.createElement('span');
-    totalValue.textContent = currency.format(total);
+    totalValue.textContent = formatPrice(total, 'MXN', 'en-MX');
     totalLine.append(totalLabel, totalValue);
 
     const checkoutLink = document.createElement('a');
