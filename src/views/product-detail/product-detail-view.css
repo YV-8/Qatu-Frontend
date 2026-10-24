@@ -26,6 +26,7 @@
 
 .product-detail__availability {
   margin-bottom: var(--space-1);
+  color: var(--nopal-green);
 }
 
 .product-detail__title {
@@ -40,7 +41,7 @@
   margin: 0;
   font-size: var(--text-4xl);
   font-weight: var(--weight-bold);
-  color: var(--color-primary);
+  color: var(--price-green);
 }
 
 .product-detail__categories {

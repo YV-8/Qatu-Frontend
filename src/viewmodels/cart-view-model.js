@@ -1,5 +1,5 @@
 import { Observable } from '../core/observable.js';
-import { CartModel } from '../services/cart.model.js';
+import { CartModel } from '../models/cart.model.js';
 
 export function createCartViewModel({ model = new CartModel() } = {}) {
   const state = new Observable({
