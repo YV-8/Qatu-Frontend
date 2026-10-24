@@ -1,0 +1,38 @@
+import '../components/navbar/navbar.js';
+import '../components/sidebar/sidebar.js';
+import { createNavbarVm } from '../viewmodels/navbar-vm.js';
+import { createSidebarVm } from '../viewmodels/sidebar-vm.js';
+
+export function createShell(app) {
+    const navbar = document.createElement('qatu-navbar');
+    const sidebar = document.createElement('qatu-sidebar');
+
+    const outlet = document.createElement('div');
+    outlet.className = 'app-content';
+
+    const layout = document.createElement('div');
+    layout.className = 'app-layout';
+    layout.append(sidebar, outlet);
+
+    app.replaceChildren(navbar, layout);
+
+    // View <-> ViewModel
+    const navbarVm = createNavbarVm();
+    navbar.account = navbarVm.state.value;
+    navbarVm.state.subscribe((account) => {
+        navbar.account = account;
+    });
+
+    const sidebarVm = createSidebarVm();
+    sidebar.items = sidebarVm.state.value.items;
+    sidebarVm.state.subscribe(({ items }) => {
+        sidebar.items = items;
+    });
+
+    window.addEventListener('route:changed', (event) => {
+        sidebarVm.setPath(event.detail);
+    });
+    sidebarVm.setPath(window.location.pathname);
+
+    return { outlet };
+}

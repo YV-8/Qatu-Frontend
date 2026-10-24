@@ -70,5 +70,6 @@ export class Router {
 
 		const query = Object.fromEntries(new URLSearchParams(window.location.search));
 		this.outlet.replaceChildren(handler({ params: matched?.params ?? {}, query }));
+		window.dispatchEvent(new CustomEvent('route:changed', { detail: window.location.pathname }));
 	}
 }
