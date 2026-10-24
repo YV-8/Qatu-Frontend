@@ -9,6 +9,7 @@
   --andean-ochre: #d9a52e;
   --talavera-blue: #367d91;
   --charcoal-black: #292d29;
+  --price-green: #35a761;
 
   --black: var(--charcoal-black);
   --white: #ffffff;
@@ -188,14 +189,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.app-layout {
+/* .app-layout {
   display: grid;
   min-height: calc(100vh - 72px);
   grid-template-columns: 240px minmax(0, 1fr);
+ } */
+
+.app-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: calc(100vh - var(--header-height));
 }
 
 .app-content {
   min-width: 0;
+  padding: var(--space-6);
+}
+.navbar:not(:defined) {
+  display: block;
+  height: var(--header-height);
 }
 
 @media (max-width: 640px) {
