@@ -5,6 +5,8 @@ import { createAvailabilityBadge } from '../../components/badge/badge.js';
 import { createRating } from '../../components/rating/rating.js';
 import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
+import '../../components/add-to-cart-button/add-to-cart-button.js';
+import '../../components/quantity-stepper/quantity-stepper.js';
 
 /** Devuelve nombres de categoría para un valor individual o un arreglo. */
 function categoryNamesOf(category) {
@@ -26,7 +28,7 @@ function categoryNamesOf(category) {
  * @param {{state: Observable, load: Function}} vm ViewModel del detalle.
  * @returns {() => void} Función que desuscribe la vista.
  */
-export function renderProductDetail(root, vm) {
+export function renderProductDetail(root, vm, { onAddToCart } = {}) {
   const section = document.createElement('article');
   section.className = 'product-detail';
   section.innerHTML = '<div data-content></div>';
@@ -113,6 +115,40 @@ export function renderProductDetail(root, vm) {
     price.className = 'product-detail__price';
     price.textContent = formatPrice(product.price);
     info.append(price);
+
+    const actions = document.createElement('div');
+    actions.className = 'product-detail__actions';
+
+    const soldOut = product.stock != null && Number(product.stock) === 0;
+
+    const stepper = document.createElement('qatu-quantity-stepper');
+    if (product.stock != null) stepper.setAttribute('max', String(product.stock));
+
+    const addButton = document.createElement('qatu-add-to-cart');
+    addButton.disabled = soldOut;
+    if (soldOut) addButton.title = 'Out of stock';
+
+    const hint = document.createElement('p');
+    hint.className = 'product-detail__hint text-muted';
+    hint.setAttribute('role', 'status');
+
+    addButton.addEventListener('add-to-cart', () => {
+      const added = onAddToCart?.(product, stepper.value);
+
+      if (added === false) {
+        hint.textContent = 'Not enough stock to add that quantity.';
+        return;
+      }
+
+      hint.textContent = '';
+      addButton.showAdded();
+      stepper.value = 1;
+    });
+
+    // Sin stock no se muestra el selector: no hay nada que elegir
+    if (!soldOut) actions.append(stepper);
+    actions.append(addButton);
+    info.append(actions, hint);
 
     const categoryList = document.createElement('div');
     categoryList.className = 'product-detail__categories';

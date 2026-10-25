@@ -15,7 +15,7 @@ import { createCatalogToolbar } from './catalog-toolbar.js';
  * @param {{state: Observable, retry: Function, goToPage: Function}} vm ViewModel.
  * @returns {() => void} Función que desuscribe la vista del viewmodel.
  */
-export function renderCatalog(root, vm) {
+export function renderCatalog(root, vm, { onAddToCart } = {}) {
   const section = document.createElement('section');
   section.className = 'catalog';
   section.innerHTML = `
@@ -114,7 +114,7 @@ export function renderCatalog(root, vm) {
   function renderReady(products, meta) {
     const grid = document.createElement('div');
     grid.className = 'catalog__grid';
-    for (const product of products) grid.append(createProductCard(product));
+    for (const product of products) grid.append(createProductCard(product, { onAddToCart }));
     const pagination = createPagination({
       meta,
       onPageChange: (page) => vm.goToPage(page),

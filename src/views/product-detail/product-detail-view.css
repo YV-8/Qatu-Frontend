@@ -177,3 +177,20 @@
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
+
+.product-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.product-detail__hint {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.product-detail__hint:empty {
+  display: none;
+}
