@@ -10,6 +10,11 @@
   --talavera-blue: #367d91;
   --charcoal-black: #292d29;
   --price-green: #35a761;
+  --side-var: #a8645aa9;
+  --adobe-rose: #a8645a;
+  --adobe-rose-dark: #8c4f46;
+  --color-cart: var(--adobe-rose);
+  --color-cart-hover: var(--adobe-rose-dark);
 
   --black: var(--charcoal-black);
   --white: #ffffff;
