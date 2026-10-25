@@ -53,4 +53,27 @@ export const productsService = {
   getById(productId) {
     return http.get(`/products/${encodeURIComponent(productId)}`);
   },
+
+  addItem(product, quantity = 1) {
+    const available = product.stock == null ? Infinity : Number(product.stock);
+    const existingIndex = this.#items.findIndex((item) => item.id === product.id);
+
+    const currentQty = existingIndex >= 0 ? this.#items[existingIndex].quantity : 0;
+    const nextQuantity = currentQty + quantity;
+
+    if (available <= 0 || nextQuantity > available) {
+      return false;
+    }
+
+    if (existingIndex >= 0) {
+      this.#items[existingIndex] = {
+        ...this.#items[existingIndex],
+        quantity: nextQuantity,
+      };
+    } else {
+      this.#items.push(toCartItem(product, quantity));
+    }
+
+    return true;
+  }
 };
