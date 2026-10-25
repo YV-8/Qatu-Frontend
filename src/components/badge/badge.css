@@ -8,7 +8,7 @@
 }
 
 .badge--success {
-  color: var(--color-primary-hover);
+  color: var(--color-success);
   background: var(--color-success-soft);
 }
 

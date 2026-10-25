@@ -1,22 +1,124 @@
 :host {
   display: block;
-  height: 72px;
-  background: #fff;
-  border-bottom: 1px solid var(--color-border, #c9bea8);
-  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.08));
-  flex: 0 0 auto;
-  background: #958d8d;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
 }
 
-header {
-  height: 100%;
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  max-height: var(--header-height);
+  padding: 0 var(--space-6);
+  background: var(--color-bg);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 
-span {
-  font-size: 22px;
-  font-weight: 600;
-  ;
+.navbar__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+}
+
+.navbar__logo {
+  display: flex;
+  align-items: center;
+  width: 160px;
+  height: 100%;
+  padding: var(--space-2) 0;
+  color: var(--color-text);
+}
+
+.navbar__logo:hover {
+  text-decoration: none;
+}
+
+.navbar__logo img {
+  max-width: 100%;
+  max-height: calc(var(--header-height) - var(--space-4));
+  object-fit: contain;
+}
+
+.navbar__logo-text {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.navbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.navbar__profile,
+.navbar__menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  transition: background var(--transition-fast);
+}
+
+.navbar__profile {
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+}
+
+.navbar__profile:hover:not(:disabled) {
+  background: var(--color-border);
+}
+
+.navbar__profile:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.navbar__menu {
+  display: none;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+}
+
+.navbar__menu:hover {
+  background: var(--color-surface-alt);
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    padding: 0 var(--space-3);
+  }
+
+  .navbar__menu {
+    display: inline-flex;
+  }
+
+  .navbar__logo {
+    width: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar__actions {
+    gap: var(--space-2);
+  }
+
+  .navbar .btn {
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+  }
+
+  .navbar__logo-text {
+    font-size: var(--text-xl);
+  }
 }
