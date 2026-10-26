@@ -10,8 +10,8 @@ nav {
   margin-top: var(--space-4);
   padding: var(--space-4);
   overflow-y: auto;
-  background: var(--side-var);
-  border: 1px solid #0000006c;
+  background: var(--adobe-rose);
+  border: 1px solid var(--adobe-rose-dark);
   border-radius: 0 var(--radius-lg) var(--radius-lg) 0;;
 }
 
@@ -23,11 +23,11 @@ nav {
   margin-right: var(--space-3);
   padding: var(--space-3) var(--space-5);
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  color: var(--color-text-muted);
+  color: var(--artisan-cream);
   font-size: var(--text-sm);
   transition: background var(--transition-fast);
 }
-.link:hover { background: var(--gray-200); }
+.link:hover { background: var(--gray-600); }
 
 .link.is-active {
   background: var(--color-bg);

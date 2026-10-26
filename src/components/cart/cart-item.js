@@ -1,5 +1,6 @@
 import cartItemCss from './cart-item.css?inline';
 import { formatPrice } from '../../utils/format-price.js';
+import { shadowBaseSheet } from '../../styles/shadow-base.js';
 
 const cartItemStyleSheet = new CSSStyleSheet();
 cartItemStyleSheet.replaceSync(cartItemCss);
@@ -8,6 +9,8 @@ class CartItem extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
+    this.shadowRoot.adoptedStyleSheets = [shadowBaseSheet, cartItemStyleSheet];
+    
     this._product = null;
 
     this.card = document.createElement('div');
@@ -47,7 +50,6 @@ class CartItem extends HTMLElement {
     this.priceBlock.append(this.subtotalElement, this.unitPriceElement, this.removeButton);
 
     this.card.append(this.productContainer, this.quantityContainer, this.priceBlock);
-    this.shadowRoot.adoptedStyleSheets = [cartItemStyleSheet];
     this.shadowRoot.appendChild(this.card);
 
     this.shadowRoot.addEventListener('click', (event) => {

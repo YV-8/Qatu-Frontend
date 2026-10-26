@@ -2,18 +2,18 @@ import { Observable } from '../core/observable.js';
 import { CartModel } from '../models/cart.model.js';
 
 export function createCartViewModel({ model = new CartModel() } = {}) {
-  const state = new Observable({
+  const snapshot = () => ({
     items: model.items,
     itemCount: model.itemCount,
     total: model.total,
   });
 
+  const state = new Observable(snapshot());
+  const count = new Observable(model.itemCount);
+
   function updateState() {
-    state.set({
-      items: model.items,
-      itemCount: model.itemCount,
-      total: model.total,
-    });
+    state.set(snapshot());
+    count.set(model.itemCount);
   }
 
   function handleAction({ action, id }) {
@@ -34,5 +34,12 @@ export function createCartViewModel({ model = new CartModel() } = {}) {
     updateState();
   }
 
-  return { state, handleAction };
+  function addItem(product, quantity = 1) {
+    const safeQuantity = Math.max(1, Math.floor(Number(quantity)) || 1);
+    const added = model.addItem(product, safeQuantity);
+    if (added) updateState();
+    return added;
+  }
+
+  return { state, count, handleAction, addItem };
 }

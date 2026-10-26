@@ -4,14 +4,21 @@ import { Router } from './core/router.js';
 import { createViewMounter } from './core/view-mounter.js';
 import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
+import { createCartViewModel } from './viewmodels/cart-vm.js';
 
-const { outlet } = createShell(document.querySelector('#app'));
+import { session } from './viewmodels/session-store.js';
+session.user.set({ id: 1, name: 'Demo', role: 'seller' });
+const cartViewModel = createCartViewModel();
+const { outlet } = createShell(document.querySelector('#app'), {
+  badges: { cart: cartViewModel.count },
+});
 const mounter = createViewMounter();
 
 const router = new Router(
-  createRoutes({ mounter, navigate: (url) => router.navigate(url) }),
+  createRoutes({ mounter, navigate: (url) => router.navigate(url), cartViewModel }),
   outlet,
 );
+
 router.start();
 
 if (env.debug) {
