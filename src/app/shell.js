@@ -6,7 +6,6 @@ import { createSidebarVm } from '../viewmodels/sidebar-vm.js';
 export function createShell(app, { badges = {} } = {}) {
     const navbar = document.createElement('qatu-navbar');
     const sidebar = document.createElement('qatu-sidebar');
-    
 
     const outlet = document.createElement('div');
     outlet.className = 'app-content';
