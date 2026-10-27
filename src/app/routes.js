@@ -6,6 +6,8 @@ import { renderNotFound } from '../views/not-found/not-found-view.js';
 import { renderPlaceholderView } from '../views/placeholder/placeholder-view.js';
 import '../components/cart/cart-item.js';
 import '../views/cart/cart-view.js';
+import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmation-vm.js';
+import '../views/purchase-confirmation/purchase-confirmation-view.js';
 import { createAddToCart } from './cart-actions.js';
 
 /** conserve the cart page future local store */
@@ -24,6 +26,7 @@ function createCartPage(cartViewModel) {
 
 export function createRoutes({ mounter, navigate, cartViewModel }) {
     const cartPage = createCartPage(cartViewModel);
+    const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
     const addToCart = createAddToCart({ cartViewModel, navigate });
 
     const catalogPage = () => {
@@ -61,6 +64,18 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         '/cart': () => {
             mounter.clear();
             return cartPage;
+        },
+
+        '/checkout': () => {
+            const purchase = purchaseVm.confirm();
+            if (!purchase) {
+                navigate('/cart');
+                return cartPage;
+            }
+            mounter.clear();
+            const view = document.createElement('purchase-confirmation-view');
+            view.purchase = purchase;
+            return view;
         },
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
