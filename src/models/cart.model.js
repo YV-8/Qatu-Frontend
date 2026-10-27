@@ -1,3 +1,5 @@
+import { readStorage, writeStorage } from '../utils/local-storage.js';
+
 /**
  * Convierte un producto del catálogo en un elemento del carrito.
  * Guarda solo los datos que el carrito necesita.
@@ -14,12 +16,24 @@ function toCartItem(product, quantity = 1) {
   };
 }
 
+const STORAGE_KEY = 'qatu:cart';
+
+function loadItems() {
+  const parsed = readStorage(STORAGE_KEY, []);
+  return Array.isArray(parsed) ? parsed.filter((item) => item && item.id != null) : [];
+}
+
 export class CartModel {
   #items;
 
-  constructor(items = []) {
+  // Sin items explícitos, el carrito se restaura desde localStorage
+  constructor(items = loadItems()) {
     // Inicializa el carrito asegurando que cada elemento pase por la normalización
     this.#items = items.map((item) => toCartItem(item, item.quantity || 1));
+  }
+
+  #save() {
+    writeStorage(STORAGE_KEY, this.#items);
   }
 
   get items() {
@@ -52,6 +66,7 @@ export class CartModel {
 
       return { ...item, quantity: nextQuantity };
     });
+    this.#save();
   }
 
   /**
@@ -78,6 +93,7 @@ export class CartModel {
       this.#items.push(toCartItem(product, quantity));
     }
 
+    this.#save();
     return true;
   }
 
@@ -86,10 +102,12 @@ export class CartModel {
    */
   removeItem(id) {
     this.#items = this.#items.filter((item) => item.id !== id);
+    this.#save();
   }
 
   clear() {
     this.#items = [];
+    this.#save();
   }
 
   /**
