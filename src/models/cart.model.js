@@ -88,6 +88,10 @@ export class CartModel {
     this.#items = this.#items.filter((item) => item.id !== id);
   }
 
+  clear() {
+    this.#items = [];
+  }
+
   /**
    * Devuelve un resumen completo del carrito (ítems, conteo y total).
    */

@@ -41,5 +41,13 @@ export function createCartViewModel({ model = new CartModel() } = {}) {
     return added;
   }
 
-  return { state, count, handleAction, addItem };
+  function checkout() {
+    if (model.itemCount === 0) return null;
+    const summary = { itemCount: model.itemCount, total: model.total };
+    model.clear();
+    updateState();
+    return summary;
+  }
+
+  return { state, count, handleAction, addItem, checkout };
 }
