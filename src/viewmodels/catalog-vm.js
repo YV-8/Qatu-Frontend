@@ -8,6 +8,7 @@ export const CATALOG_STATUS = Object.freeze({
   LOADING: 'loading',
   READY: 'ready',
   EMPTY: 'empty',
+  EMPTY_SEARCH: 'empty_search',
   ERROR: 'error',
 });
 const EMPTY_FILTERS = Object.freeze({ search: '', category: '', author: '' });
@@ -22,16 +23,17 @@ const EMPTY_FILTERS = Object.freeze({ search: '', category: '', author: '' });
  * @param {Function} [options.listProducts] Implementación de listado
  *   compatible con `productModel.list` (por defecto, el modelo de productos).
  * @param {number} [options.limit] Tamaño de página por defecto.
- * @returns {{state: Observable, load: Function, goToPage: Function, retry: Function}}
+ * @returns {{state: Observable, load: Function, search: Function,
+ *   clearFilters: Function, goToPage: Function, retry: Function}}
  */
 export function createCatalogVm({ listProducts = productModel.list, limit = 12 } = {}) {
   const state = new Observable({
     status: CATALOG_STATUS.LOADING,
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
-    error: null,
     filters: { ...EMPTY_FILTERS },
     options: { categories: [], authors: [] },
+    error: null,
   });
 
   // Correlación de peticiones: evita que una respuesta vieja pise a la nueva.
@@ -92,15 +94,24 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
    */
   async function load(page = 1) {
     const requestId = ++latestRequest;
-    state.set({ ...state.value, status: CATALOG_STATUS.LOADING, error: null });
+    const { q } = state.value.filters;
+    state.set({
+      ...state.value,
+      status: CATALOG_STATUS.LOADING,
+      meta: { ...state.value.meta, page },
+      error: null,
+    });
     try {
-      const response = await listProducts({page, limit,
-        ...activeFilters(state.value.filters),});
+      const response = await listProducts({ page, limit, q });
       if (requestId !== latestRequest) return; // respuesta obsoleta
       const products = Array.isArray(response?.data) ? response.data : [];
+      // AC: "sin resultados" de una búsqueda ≠ catálogo vacío.
+      const emptyStatus = q.trim()
+        ? CATALOG_STATUS.EMPTY_SEARCH
+        : CATALOG_STATUS.EMPTY;
       state.set({
         ...state.value,
-        status: products.length ? CATALOG_STATUS.READY : CATALOG_STATUS.EMPTY,
+        status: products.length ? CATALOG_STATUS.READY : emptyStatus,
         products,
         meta: normalizeMeta(response?.meta, page),
         options: mergeOptions(state.value.options, products),
@@ -117,16 +128,34 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     }
   }
 
-  function setFilter(name, value) {
-    const filters = state.value.filters;
-    if (filters[name] === value) return Promise.resolve();
-    state.set({ ...state.value, filters: { ...filters, [name]: value } });
+  /**
+   * Aplica un término de búsqueda y recarga desde la página 1.
+   *
+   * @param {string} query Texto a buscar (queda como filtro activo).
+   * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
+   */
+  function search(query) {
+    const q = typeof query === 'string' ? query.trim() : '';
+    state.set({
+      ...state.value,
+      status: CATALOG_STATUS.LOADING,
+      filters: { ...state.value.filters, q },
+      error: null,
+    });
     return load(1);
   }
 
   return {
     state,
     load,
+    search,
+    /**
+     * Limpia todos los filtros activos y recarga el catálogo (AC:
+     * botón "Limpiar filtros" del estado sin resultados).
+     *
+     * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
+     */
+    clearFilters: () => search(''),
     /**
      * Navega a una página del catálogo.
      * @param {number} page Página destino (base 1).

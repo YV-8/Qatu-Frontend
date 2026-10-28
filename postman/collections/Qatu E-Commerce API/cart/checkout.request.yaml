@@ -1,12 +1,9 @@
 $kind: http-request
-name: Checkout
 description: Vistas "details buy view" y "purchase success view" del mock. Crea la compra y vacía el carrito.
+url: "{{base_url}}/cart/checkout"
 method: POST
-url: '{{base_url}}/cart/checkout'
-order: 5000
 scripts:
   - type: afterResponse
-    language: text/javascript
     code: |-
       pm.test("Compra creada devuelve 201", function () {
         pm.response.to.have.status(201);
@@ -18,3 +15,5 @@ scripts:
         pm.expect(body).to.have.property("total");
         pm.expect(body).to.have.property("status");
       });
+    language: text/javascript
+order: 5000

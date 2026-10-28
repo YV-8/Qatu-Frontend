@@ -1,12 +1,9 @@
 $kind: http-request
-name: Register
 description: Vista "Register" del mock. El nuevo usuario nace con rol buyer.
+url: "{{base_url}}/auth/register"
 method: POST
-url: '{{base_url}}/auth/register'
-order: 2000
 headers:
-  - key: Content-Type
-    value: application/json
+  Content-Type: application/json
 body:
   type: json
   content: |-
@@ -17,7 +14,6 @@ body:
     }
 scripts:
   - type: afterResponse
-    language: text/javascript
     code: |-
       pm.test("Register devuelve 201", function () {
         pm.response.to.have.status(201);
@@ -26,3 +22,5 @@ scripts:
         const body = pm.response.json();
         pm.expect(body).to.have.property("role");
       });
+    language: text/javascript
+order: 2000

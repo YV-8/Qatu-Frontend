@@ -1,3 +1,3 @@
 $kind: collection
-name: Users
 description: Perfil y administración de usuarios (vistas Profile y MANAGE USER del mock).
+order: 11000

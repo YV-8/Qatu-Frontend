@@ -45,49 +45,64 @@
   --amber-500: var(--andean-ochre);
   --amber-700: #9c741e;
 
+  /* ---------- Paleta Qatu (referencia visual de la aplicación) ---------- */
+  --qatu-cream: #f4e9d2;
+  --qatu-cream-surface: #f7efdf;
+  --qatu-cream-muted: #ece0c9;
+  --qatu-border: #ded0b5;
+  --qatu-terracotta: #a96559;
+  --qatu-terracotta-hover: #925448;
+  --qatu-red: #b74435;
+  --qatu-red-hover: #a2392d;
+  --qatu-green: #477f65;
+  --qatu-green-soft: #d9e7da;
+  --qatu-danger-soft: #f4ddd5;
+  --qatu-charcoal: #292a26;
+  --qatu-muted: #6d6960;
+
   /* ---------- Tokens semánticos (los que se usan en los componentes) ---------- */
 
   /* Background */
-  --color-bg: var(--artisan-cream);
-  --color-surface: var(--gray-50);
-  --color-surface-alt: var(--gray-100);
+  --color-bg: var(--qatu-cream);
+  --color-surface: var(--qatu-cream-surface);
+  --color-surface-alt: var(--qatu-cream-muted);
   --color-inverse-bg: var(--black);
 
   /* Texto*/
-  --color-text: var(--black);
-  --color-text-muted: var(--gray-600);
-  --color-text-subtle: var(--gray-500);
+  --color-text: var(--qatu-charcoal);
+  --color-text-muted: var(--qatu-muted);
+  --color-text-subtle: var(--qatu-muted);
   --color-text-inverse: var(--white);
-  --color-link: var(--sky-600);
-  --color-link-hover: var(--sky-700);
+  --color-link: var(--qatu-red);
+  --color-link-hover: var(--qatu-red-hover);
 
   /* Bordes */
-  --color-border: var(--gray-300);
-  --color-border-strong: var(--gray-400);
+  --color-border: var(--qatu-border);
+  --color-border-strong: var(--qatu-terracotta);
 
   /* accions */
-  --color-primary: var(--clay-red);
-  --color-primary-hover: var(--red-700);
-  --color-primary-soft: var(--red-100);
-  --color-secondary: var(--nopal-green);
-  --color-secondary-hover: var(--green-700);
-  --color-secondary-soft: var(--green-100);
+  --color-primary: var(--qatu-red);
+  --color-primary-hover: var(--qatu-red-hover);
+  --color-primary-soft: var(--qatu-cream-muted);
+  --color-secondary: var(--qatu-terracotta);
+  --color-secondary-hover: var(--qatu-terracotta-hover);
+  --color-secondary-soft: var(--qatu-cream-muted);
 
   /* Feedback */
-  --color-success: var(--nopal-green);
-  --color-success-soft: var(--green-100);
-  --color-info: var(--sky-600);
-  --color-info-soft: var(--sky-100);
-  --color-warning: var(--andean-ochre);
+  --color-success: var(--qatu-green);
+  --color-success-soft: var(--qatu-green-soft);
+  --color-info: var(--qatu-red-hover);
+  --color-info-soft: var(--qatu-cream-muted);
+  --color-warning: var(--amber-500);
   --color-warning-soft: var(--amber-100);
-  --color-danger: var(--red-600);
-  --color-danger-hover: var(--red-700);
-  --color-danger-soft: var(--red-100);
+  --color-danger: var(--qatu-red);
+  --color-danger-hover: var(--qatu-red-hover);
+  --color-danger-soft: var(--qatu-danger-soft);
 
   /* Interactions */
-  --color-disabled-bg: var(--gray-200);
-  --color-disabled-text: var(--gray-400);
-  --color-focus-ring: var(--talavera-blue);
+  --color-disabled-bg: var(--qatu-cream-muted);
+  --color-disabled-text: var(--qatu-muted);
+  --color-focus-ring: var(--qatu-terracotta);
 
   /* ---------- Typography ---------- */
   --font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
