@@ -22,18 +22,6 @@ export function renderCatalog(root, vm) {
   section.innerHTML = `
     <header class="catalog__header">
       <h1 class="catalog__title">Productos</h1>
-      <form class="catalog__search" role="search" data-search>
-        <label class="catalog__search-label" for="catalog-search">Buscar productos</label>
-        <input
-          class="catalog__search-input"
-          id="catalog-search"
-          type="search"
-          name="q"
-          placeholder="Buscar productos…"
-          autocomplete="off"
-        />
-        <button class="catalog__search-button" type="submit">Buscar</button>
-      </form>
       <p class="catalog__summary" data-summary hidden></p>
     </header>
     <div data-content></div>
@@ -44,14 +32,6 @@ export function renderCatalog(root, vm) {
   const summary = section.querySelector('[data-summary]');
   const toolbar = createCatalogToolbar(vm);
   content.before(toolbar.element);
-
-  const searchForm = section.querySelector('[data-search]');
-  const searchInput = searchForm.querySelector('input[name="q"]');
-
-  searchForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    vm.search(searchInput.value);
-  });
 
   /**
    * Tarjetas esqueleto mostradas mientras carga la página.
@@ -88,14 +68,14 @@ export function renderCatalog(root, vm) {
     box.setAttribute('role', 'alert');
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
-    title.textContent = 'No pudimos cargar los productos';
+    title.textContent = 'We could not load the products';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
     message.textContent = detail;
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'catalog__retry';
-    retry.textContent = 'Reintentar';
+    retry.textContent = 'Retry';
     retry.addEventListener('click', () => vm.retry());
     box.append(title, message, retry);
     return box;
@@ -113,13 +93,13 @@ export function renderCatalog(root, vm) {
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
     title.textContent = hasFilters
-      ? 'Sin resultados para tu búsqueda'
-      : 'No se encontraron productos';
+      ? 'No results for your search'
+      : 'No products found';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
     message.textContent = hasFilters
-      ? 'Probá con otras palabras o quitá algún filtro.'
-      : 'Probá volver más tarde o con otros filtros.';
+      ? 'Try other words or remove a filter.'
+      : 'Try again later or with other filters.';
     box.append(title, message);
     return box;
   }
@@ -147,19 +127,18 @@ export function renderCatalog(root, vm) {
     `;
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
-    title.textContent = `No encontramos resultados para “${query}”`;
+    title.textContent = query
+      ? `No results for “${query}”`
+      : 'No products with those filters';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
     message.textContent =
-      'Probá con palabras más cortas, menos términos o revisá la ortografía.';
+      'Try shorter words, fewer terms, or check your spelling.';
     const clear = document.createElement('button');
     clear.type = 'button';
     clear.className = 'catalog__clear';
-    clear.textContent = 'Limpiar filtros';
-    clear.addEventListener('click', () => {
-      searchInput.value = '';
-      vm.clearFilters();
-    });
+    clear.textContent = 'Clear filters';
+    clear.addEventListener('click', () => vm.clearFilters());
     box.append(icon, title, message, clear);
     return box;
   }
@@ -197,13 +176,7 @@ export function renderCatalog(root, vm) {
    *
    * @param {{status: string, products: Object[], meta: Object, error: string}} state Estado.
    */
-  const hasActiveFilters = (filters) => Object.values(filters ?? {}).some(Boolean);
   function render(state) {
-    // Sincroniza el input con el filtro activo sin pisar lo tipeado.
-    if (document.activeElement !== searchInput && searchInput.value !== state.filters.q) {
-      searchInput.value = state.filters.q;
-    }
-
     const hasSummary = state.status === CATALOG_STATUS.READY;
     summary.hidden = !hasSummary;
     if (hasSummary) {
@@ -219,7 +192,7 @@ export function renderCatalog(root, vm) {
         content.replaceChildren(renderError(state.error));
         break;
       case CATALOG_STATUS.EMPTY:
-        content.replaceChildren(renderEmpty(hasActiveFilters(state.filters)));
+        content.replaceChildren(renderEmpty(false));
         break;
       case CATALOG_STATUS.EMPTY_SEARCH:
         content.replaceChildren(renderEmptySearch(state.filters.q));
@@ -230,5 +203,9 @@ export function renderCatalog(root, vm) {
   }
 
   render(vm.state.value);
-  return vm.state.subscribe(render);
+  const unsubscribe = vm.state.subscribe(render);
+  return () => {
+    unsubscribe();
+    toolbar.dispose();
+  };
 }

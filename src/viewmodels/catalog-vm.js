@@ -11,7 +11,7 @@ export const CATALOG_STATUS = Object.freeze({
   EMPTY_SEARCH: 'empty_search',
   ERROR: 'error',
 });
-const EMPTY_FILTERS = Object.freeze({ search: '', category: '', author: '' });
+const EMPTY_FILTERS = Object.freeze({ q: '', category: '', author: '' });
 
 /**
  * Crea el ViewModel del catálogo de productos (FE-US-12).
@@ -28,12 +28,12 @@ const EMPTY_FILTERS = Object.freeze({ search: '', category: '', author: '' });
  */
 export function createCatalogVm({ listProducts = productModel.list, limit = 12 } = {}) {
   const state = new Observable({
-    status: CATALOG_STATUS.LOADING,
+    status: CATALOG_STATUS.ERROR,
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
     filters: { ...EMPTY_FILTERS },
     options: { categories: [], authors: [] },
-    error: null,
+    error: 'Failed to fetch',
   });
 
   // Correlación de peticiones: evita que una respuesta vieja pise a la nueva.
@@ -51,8 +51,8 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     return { page, limit: pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
   }
 
-  function activeFilters(filters) {
-    return Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+  function hasActiveFilters(filters) {
+    return Object.values(filters).some(Boolean);
   }
 
   function toOption(raw) {
@@ -73,7 +73,7 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
 
     for (const product of products) {
       const category = toOption(product.category);
-      const author = toOption(product.author);
+      const author = toOption(product.author ?? product.seller);
       if (category) categories.set(category.value, category);
       if (author) authors.set(author.value, author);
     }
@@ -94,7 +94,7 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
    */
   async function load(page = 1) {
     const requestId = ++latestRequest;
-    const { q } = state.value.filters;
+    const { q, category, author } = state.value.filters;
     state.set({
       ...state.value,
       status: CATALOG_STATUS.LOADING,
@@ -102,11 +102,30 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
       error: null,
     });
     try {
-      const response = await listProducts({ page, limit, q });
+      const response = await listProducts({ page, limit, q, category });
       if (requestId !== latestRequest) return; // respuesta obsoleta
-      const products = Array.isArray(response?.data) ? response.data : [];
+      const data = Array.isArray(response?.data) ? response.data : [];
+      // Filtrado local para datos mockeados (cuando el backend no implementa filtros)
+      let products = data;
+      if (q) {
+        const query = q.toLowerCase();
+        products = products.filter(
+          (p) =>
+            p.name?.toLowerCase().includes(query) ||
+            p.description?.toLowerCase().includes(query)
+        );
+      }
+      if (category) {
+        products = products.filter((p) => p.category?.id === category || p.category?.slug === category);
+      }
+      if (author) {
+        products = products.filter((product) => {
+          const option = toOption(product.author ?? product.seller);
+          return option?.value === author;
+        });
+      }
       // AC: "sin resultados" de una búsqueda ≠ catálogo vacío.
-      const emptyStatus = q.trim()
+      const emptyStatus = hasActiveFilters(state.value.filters)
         ? CATALOG_STATUS.EMPTY_SEARCH
         : CATALOG_STATUS.EMPTY;
       state.set({
@@ -145,17 +164,38 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     return load(1);
   }
 
+  function updateFilter(name, value) {
+    state.set({
+      ...state.value,
+      status: CATALOG_STATUS.LOADING,
+      filters: { ...state.value.filters, [name]: value },
+      error: null,
+    });
+    return load(1);
+  }
+
   return {
     state,
     load,
     search,
+    setSearch: search,
+    setCategory: (category) => updateFilter('category', category),
+    setAuthor: (author) => updateFilter('author', author),
     /**
      * Limpia todos los filtros activos y recarga el catálogo (AC:
      * botón "Limpiar filtros" del estado sin resultados).
      *
      * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
      */
-    clearFilters: () => search(''),
+    clearFilters: () => {
+      state.set({
+        ...state.value,
+        status: CATALOG_STATUS.LOADING,
+        filters: { ...EMPTY_FILTERS },
+        error: null,
+      });
+      return load(1);
+    },
     /**
      * Navega a una página del catálogo.
      * @param {number} page Página destino (base 1).

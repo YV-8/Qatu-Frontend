@@ -23,14 +23,26 @@ export function createCatalogToolbar(vm) {
 
     // ViewModel -> listas de las pastillas (solo si cambiaron)
     let lastOptions = null;
-    const syncOptions = ({ options }) => {
-        if (options === lastOptions) return;
-        lastOptions = options;
-        category.options = options.categories;
-        author.options = options.authors;
+    const syncState = ({ options, filters }) => {
+        if (options !== lastOptions) {
+            lastOptions = options;
+            category.options = options.categories;
+            author.options = options.authors;
+        }
+        search.value = filters.q;
+        category.value = filters.category;
+        author.value = filters.author;
     };
-    syncOptions(vm.state.value);
-    const unsubscribe = vm.state.subscribe(syncOptions);
+    syncState(vm.state.value);
+    const unsubscribe = vm.state.subscribe(syncState);
 
-    return { element, dispose: unsubscribe };
+    return {
+        element,
+        clear: () => {
+            search.value = '';
+            category.value = '';
+            author.value = '';
+        },
+        dispose: unsubscribe,
+    };
 }

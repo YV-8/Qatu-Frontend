@@ -46,19 +46,19 @@
   --amber-700: #9c741e;
 
   /* ---------- Paleta Qatu (referencia visual de la aplicación) ---------- */
-  --qatu-cream: #f4e9d2;
-  --qatu-cream-surface: #f7efdf;
-  --qatu-cream-muted: #ece0c9;
-  --qatu-border: #ded0b5;
+  --qatu-cream: var(--artisan-cream);
+  --qatu-cream-surface: var(--gray-50);
+  --qatu-cream-muted: var(--gray-100);
+  --qatu-border: var(--gray-300);
   --qatu-terracotta: #a96559;
   --qatu-terracotta-hover: #925448;
-  --qatu-red: #b74435;
-  --qatu-red-hover: #a2392d;
-  --qatu-green: #477f65;
-  --qatu-green-soft: #d9e7da;
-  --qatu-danger-soft: #f4ddd5;
-  --qatu-charcoal: #292a26;
-  --qatu-muted: #6d6960;
+  --qatu-red: var(--clay-red);
+  --qatu-red-hover: var(--red-700);
+  --qatu-green: var(--nopal-green);
+  --qatu-green-soft: var(--green-100);
+  --qatu-danger-soft: var(--red-100);
+  --qatu-charcoal: var(--charcoal-black);
+  --qatu-muted: var(--gray-600);
 
   /* ---------- Tokens semánticos (los que se usan en los componentes) ---------- */
 
@@ -66,6 +66,8 @@
   --color-bg: var(--qatu-cream);
   --color-surface: var(--qatu-cream-surface);
   --color-surface-alt: var(--qatu-cream-muted);
+  --color-side: var(--qatu-cream-surface);
+  --side-var: var(--color-side);
   --color-inverse-bg: var(--black);
 
   /* Texto*/
