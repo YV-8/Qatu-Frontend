@@ -1,4 +1,3 @@
-import { createCartViewModel } from '../viewmodels/cart-view-model.js';
 import { createCatalogVm } from '../viewmodels/catalog-vm.js';
 import { createProductDetailVm, DETAIL_STATUS } from '../viewmodels/product-detail-vm.js';
 import { renderCatalog } from '../views/catalog/catalog-view.js';
@@ -7,12 +6,13 @@ import { renderNotFound } from '../views/not-found/not-found-view.js';
 import { renderPlaceholderView } from '../views/placeholder/placeholder-view.js';
 import '../components/cart/cart-item.js';
 import '../views/cart/cart-view.js';
+import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmation-vm.js';
+import '../views/purchase-confirmation/purchase-confirmation-view.js';
+import { createAddToCart } from './cart-actions.js';
 
 /** conserve the cart page future local store */
-function createCartPage() {
+function createCartPage(cartViewModel) {
     const cartView = document.createElement('cart-view');
-    const cartViewModel = createCartViewModel();
-
     cartView.addEventListener('cart-action', (event) => {
         cartViewModel.handleAction(event.detail);
     });
@@ -24,20 +24,22 @@ function createCartPage() {
     return cartView;
 }
 
-export function createRoutes({ mounter, navigate }) {
-    const cartPage = createCartPage();
+export function createRoutes({ mounter, navigate, cartViewModel }) {
+    const cartPage = createCartPage(cartViewModel);
+    const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
+    const addToCart = createAddToCart({ cartViewModel, navigate });
 
     const catalogPage = () => {
         const viewModel = createCatalogVm();
         return mounter.mount((root) => {
-            const dispose = renderCatalog(root, viewModel);
+            const dispose = renderCatalog(root, viewModel, { onAddToCart: addToCart });
             viewModel.load(1);
             return dispose;
         });
     };
 
     const placeholderPage = (title) => () =>
-        mounter.mount((root) => renderPlaceholder(root, title));
+        mounter.mount((root) => renderPlaceholderView(root, title));
 
     return {
         '/': catalogPage,
@@ -46,7 +48,7 @@ export function createRoutes({ mounter, navigate }) {
         '/products/:id': ({ params }) => {
             const viewModel = createProductDetailVm();
             return mounter.mount((root) => {
-                const disposeDetail = renderProductDetail(root, viewModel);
+                const disposeDetail = renderProductDetail(root, viewModel, { onAddToCart: addToCart });
                 const unsubscribeNotFound = viewModel.state.subscribe((state) => {
                     if (state.status === DETAIL_STATUS.NOT_FOUND) navigate('/404');
                 });
@@ -62,6 +64,18 @@ export function createRoutes({ mounter, navigate }) {
         '/cart': () => {
             mounter.clear();
             return cartPage;
+        },
+
+        '/checkout': () => {
+            const purchase = purchaseVm.confirm();
+            if (!purchase) {
+                navigate('/cart');
+                return cartPage;
+            }
+            mounter.clear();
+            const view = document.createElement('purchase-confirmation-view');
+            view.purchase = purchase;
+            return view;
         },
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER

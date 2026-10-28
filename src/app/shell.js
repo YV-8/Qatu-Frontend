@@ -3,7 +3,7 @@ import '../components/sidebar/sidebar.js';
 import { createNavbarVm } from '../viewmodels/navbar-vm.js';
 import { createSidebarVm } from '../viewmodels/sidebar-vm.js';
 
-export function createShell(app) {
+export function createShell(app, { badges = {} } = {}) {
     const navbar = document.createElement('qatu-navbar');
     const sidebar = document.createElement('qatu-sidebar');
 
@@ -23,7 +23,7 @@ export function createShell(app) {
         navbar.account = account;
     });
 
-    const sidebarVm = createSidebarVm();
+    const sidebarVm = createSidebarVm({ badges });
     sidebar.items = sidebarVm.state.value.items;
     sidebarVm.state.subscribe(({ items }) => {
         sidebar.items = items;

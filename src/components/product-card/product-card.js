@@ -2,6 +2,7 @@ import './product-card.css';
 import { createAvailabilityBadge } from '../badge/badge.js';
 import { createRating } from '../rating/rating.js';
 import { formatPrice } from '../../utils/format-price.js';
+import '../add-to-cart-button/add-to-cart-button.js';
 
 // Mantiene la API pública histórica del componente sin duplicar la utilidad.
 export { formatPrice } from '../../utils/format-price.js';
@@ -22,12 +23,15 @@ function categoryNamesOf(category) {
 }
 
 /**
- * Crea una tarjeta enlazada al detalle del producto.
+ * Crea una tarjeta enlazada al detalle del producto, con botón de carrito.
  *
  * @param {Object} product Producto entregado por ProductModel.
+ * @param {{onAddToCart?: (product: Object) => boolean | void}} [options]
+ *   onAddToCart: se llama al pulsar "Add to cart". Si devuelve false, el
+ *   producto no se agregó y el botón no muestra "Added".
  * @returns {HTMLElement} Elemento article listo para el catálogo.
  */
-export function createProductCard(product) {
+export function createProductCard(product, { onAddToCart } = {}) {
   const card = document.createElement('article');
   card.className = 'product-card';
 
@@ -94,7 +98,25 @@ export function createProductCard(product) {
   price.className = 'product-card__price';
   price.textContent = formatPrice(product.price);
   link.append(price);
-
   card.append(link);
+
+  const footer = document.createElement('div');
+  footer.className = 'product-card__footer';
+  const info = document.createElement('div');
+  info.className = 'product-card__info';
+  info.append();
+
+  // Derecha: el botón
+  const addButton = document.createElement('qatu-add-to-cart');
+  const soldOut = product.stock != null && Number(product.stock) === 0;
+  addButton.disabled = soldOut;
+  if (soldOut) addButton.title = 'Out of stock';
+
+  addButton.addEventListener('add-to-cart', () => {
+    if (onAddToCart?.(product) !== false) addButton.showAdded();
+  });
+
+  footer.append(info, addButton);
+  card.append(footer);
   return card;
 }

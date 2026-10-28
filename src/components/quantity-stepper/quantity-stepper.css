@@ -1,0 +1,39 @@
+:host {
+  display: inline-block;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  transition: background var(--transition-fast);
+}
+
+.step:hover:not(:disabled) {
+  background: var(--color-surface-alt);
+}
+
+.step:disabled {
+  color: var(--color-disabled-text);
+}
+
+.value {
+  min-width: 2.5rem;
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}

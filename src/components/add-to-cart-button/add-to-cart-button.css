@@ -1,0 +1,38 @@
+:host {
+    display: inline-block;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-cart);
+    color: var(--color-text-inverse);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    white-space: nowrap;
+    transition: background var(--transition-fast);
+}
+
+.btn:hover:not(:disabled) {
+    background: var(--color-cart-hover);
+}
+
+.btn:disabled {
+    background: var(--color-disabled-bg);
+    color: var(--color-disabled-text);
+}
+
+.btn.is-added {
+    background: var(--color-success);
+}
+
+.icon {
+    display: inline-flex;
+}
