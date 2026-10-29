@@ -19,6 +19,7 @@ export function createPagination({ meta, onPageChange }) {
 
   const page = meta?.page ?? 1;
   const totalPages = Math.max(1, meta?.totalPages ?? 1);
+  const navigationPage = Math.min(totalPages, Math.max(1, page));
 
   if (totalPages <= 1) {
     nav.hidden = true;
@@ -33,10 +34,10 @@ export function createPagination({ meta, onPageChange }) {
     if (totalPages <= 7) {
       return Array.from({ length: totalPages }, (_, i) => i + 1);
     }
-    const window = [page];
+    const window = [navigationPage];
     for (let offset = 1; window.length < 5; offset += 1) {
-      const before = page - offset;
-      const after = page + offset;
+      const before = navigationPage - offset;
+      const after = navigationPage + offset;
       if (before > 1) window.unshift(before);
       if (after < totalPages) window.push(after);
       if (before <= 1 && after >= totalPages) break;
@@ -99,9 +100,9 @@ export function createPagination({ meta, onPageChange }) {
     return button;
   }
 
-  nav.append(createStepButton('« Anterior', page - 1, page <= 1));
+  nav.append(createStepButton('« Anterior', navigationPage - 1, navigationPage <= 1));
   for (const item of pageNumbers()) nav.append(createPageItem(item));
-  nav.append(createStepButton('Siguiente »', page + 1, page >= totalPages));
+  nav.append(createStepButton('Siguiente »', navigationPage + 1, navigationPage >= totalPages));
 
   return nav;
 }
