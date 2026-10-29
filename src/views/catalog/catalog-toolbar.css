@@ -14,10 +14,57 @@
   flex: 0 1 220px;
 }
 
+.catalog-toolbar qatu-category-filter {
+  flex: 0 1 210px;
+}
+
+.catalog-toolbar qatu-price-filter {
+  flex: 0 1 210px;
+}
+
+.catalog-toolbar__clear {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.catalog-toolbar__clear:hover:not(:disabled) {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.catalog-toolbar__clear:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 @media (max-width: 640px) {
   /* Search takes the whole row; the two filters share the next one */
   .catalog-toolbar qatu-filter-select {
     flex: 1 1 calc(50% - var(--space-3));
+  }
+
+  .catalog-toolbar qatu-category-filter {
+    flex: 1 1 calc(50% - var(--space-3));
+  }
+
+  .catalog-toolbar qatu-price-filter {
+    flex: 1 1 calc(50% - var(--space-3));
+  }
+
+  .catalog-toolbar__clear {
+    flex: 1 1 100%;
   }
 
   .catalog-toolbar qatu-sort-select {

@@ -2,8 +2,13 @@ import './catalog-toolbar.css';
 import '../../components/search-box/search-box.js';
 import '../../components/filter-select/fiter-select.js';
 import '../../components/sort-select/sort-select.js';
+import '../../components/category-filter/category-filter.js';
+import '../../components/price-filter/price-filter.js';
 
-export function createCatalogToolbar(vm, { onSortChange } = {}) {
+export function createCatalogToolbar(
+    vm,
+    { onSortChange, onCategoryChange, onPriceChange, onFiltersClear } = {},
+) {
     const element = document.createElement('div');
     element.className = 'catalog-toolbar';
 
@@ -12,22 +17,50 @@ export function createCatalogToolbar(vm, { onSortChange } = {}) {
     const sort = document.createElement('qatu-sort-select');
     sort.setAttribute('label', 'Sort by');
 
-    const category = document.createElement('qatu-filter-select');
-    category.setAttribute('label', 'Category');
+    const category = document.createElement('qatu-category-filter');
+
+    const price = document.createElement('qatu-price-filter');
 
     const author = document.createElement('qatu-filter-select');
     author.setAttribute('label', 'Author');
 
-    element.append(search, sort, category, author);
+    const clearFilters = document.createElement('button');
+    clearFilters.type = 'button';
+    clearFilters.className = 'catalog-toolbar__clear';
+    clearFilters.textContent = 'Clear filters';
+
+    element.append(search, sort, category, price, author, clearFilters);
+
+    const clearControls = () => {
+        search.value = '';
+        category.value = '';
+        category.clearSearch();
+        price.clear();
+        author.value = '';
+    };
+
+    const clearAll = () => {
+        clearControls();
+        vm.clearFilters();
+        onFiltersClear?.();
+    };
 
     // Acciones del usuario -> ViewModel
     search.addEventListener('search-change', (event) => vm.setSearch(event.detail.value));
-    category.addEventListener('filter-change', (event) => vm.setCategory(event.detail.value));
+    category.addEventListener('category-change', (event) => {
+        vm.setCategory(event.detail.value);
+        onCategoryChange?.(event.detail.value);
+    });
+    price.addEventListener('price-change', (event) => {
+        vm.setPriceRange(event.detail);
+        onPriceChange?.(event.detail);
+    });
     author.addEventListener('filter-change', (event) => vm.setAuthor(event.detail.value));
     sort.addEventListener('sort-change', (event) => {
         vm.setSort(event.detail.value);
         onSortChange?.(event.detail.value);
     });
+    clearFilters.addEventListener('click', clearAll);
 
     // ViewModel -> listas de las pastillas (solo si cambiaron)
     let lastOptions = null;
@@ -39,19 +72,18 @@ export function createCatalogToolbar(vm, { onSortChange } = {}) {
         }
         search.value = filters.q;
         category.value = filters.category;
+        price.value = { minPrice: filters.minPrice, maxPrice: filters.maxPrice };
         author.value = filters.author;
         sort.value = currentSort;
+        clearFilters.disabled = !Object.values(filters).some(Boolean);
     };
     syncState(vm.state.value);
     const unsubscribe = vm.state.subscribe(syncState);
 
     return {
         element,
-        clear: () => {
-            search.value = '';
-            category.value = '';
-            author.value = '';
-        },
+        clear: clearControls,
+        clearAll,
         dispose: unsubscribe,
     };
 }

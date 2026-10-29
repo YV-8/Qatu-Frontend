@@ -32,6 +32,9 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
 
     const catalogPage = ({ query } = {}) => {
         const requestedSort = query?.sort;
+        const category = query?.categoryId ?? '';
+        const minPrice = query?.minPrice ?? '';
+        const maxPrice = query?.maxPrice ?? '';
         const sort = CATALOG_SORT_OPTIONS.some((option) => option.value === requestedSort)
             ? requestedSort
             : SORT_OPTIONS.NEWEST;
@@ -42,13 +45,37 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             window.history.replaceState(window.history.state, '', path);
         }
 
-        const viewModel = createCatalogVm({ sort });
+        const viewModel = createCatalogVm({ sort, category, minPrice, maxPrice });
         return mounter.mount((root) => {
             const dispose = renderCatalog(root, viewModel, {
                 onAddToCart: addToCart,
                 onSortChange: (nextSort) => {
                     const destination = new URL(window.location.href);
                     destination.searchParams.set('sort', nextSort);
+                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
+                    window.history.pushState({ path }, '', path);
+                },
+                onCategoryChange: (categoryId) => {
+                    const destination = new URL(window.location.href);
+                    if (categoryId) destination.searchParams.set('categoryId', categoryId);
+                    else destination.searchParams.delete('categoryId');
+                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
+                    window.history.pushState({ path }, '', path);
+                },
+                onPriceChange: ({ minPrice: nextMin, maxPrice: nextMax }) => {
+                    const destination = new URL(window.location.href);
+                    if (nextMin !== '') destination.searchParams.set('minPrice', nextMin);
+                    else destination.searchParams.delete('minPrice');
+                    if (nextMax !== '') destination.searchParams.set('maxPrice', nextMax);
+                    else destination.searchParams.delete('maxPrice');
+                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
+                    window.history.pushState({ path }, '', path);
+                },
+                onFiltersClear: () => {
+                    const destination = new URL(window.location.href);
+                    destination.searchParams.delete('categoryId');
+                    destination.searchParams.delete('minPrice');
+                    destination.searchParams.delete('maxPrice');
                     const path = `${destination.pathname}${destination.search}${destination.hash}`;
                     window.history.pushState({ path }, '', path);
                 },
@@ -63,6 +90,11 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                     ? urlSort
                     : SORT_OPTIONS.NEWEST;
                 viewModel.setSort(validSort);
+                viewModel.setCategory(url.searchParams.get('categoryId') ?? '');
+                viewModel.setPriceRange({
+                    minPrice: url.searchParams.get('minPrice') ?? '',
+                    maxPrice: url.searchParams.get('maxPrice') ?? '',
+                });
             };
             window.addEventListener('popstate', handlePopState);
 

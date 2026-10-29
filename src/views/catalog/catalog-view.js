@@ -16,7 +16,11 @@ import { createCatalogToolbar } from './catalog-toolbar.js';
  *   clearFilters: Function, goToPage: Function}} vm ViewModel.
  * @returns {() => void} Función que desuscribe la vista del viewmodel.
  */
-export function renderCatalog(root, vm, { onAddToCart, onSortChange } = {}) {
+export function renderCatalog(
+  root,
+  vm,
+  { onAddToCart, onSortChange, onCategoryChange, onPriceChange, onFiltersClear } = {},
+) {
   const section = document.createElement('section');
   section.className = 'catalog';
   section.innerHTML = `
@@ -24,14 +28,21 @@ export function renderCatalog(root, vm, { onAddToCart, onSortChange } = {}) {
       <h1 class="catalog__title">Productos</h1>
       <p class="catalog__summary" data-summary hidden></p>
     </header>
-    <div data-content></div>
+    <div data-toolbar></div>
+    <main data-content></main>
   `;
   root.replaceChildren(section);
 
   const content = section.querySelector('[data-content]');
+  const toolbarSlot = section.querySelector('[data-toolbar]');
   const summary = section.querySelector('[data-summary]');
-  const toolbar = createCatalogToolbar(vm, { onSortChange });
-  content.before(toolbar.element);
+  const toolbar = createCatalogToolbar(vm, {
+    onSortChange,
+    onCategoryChange,
+    onPriceChange,
+    onFiltersClear,
+  });
+  toolbarSlot.replaceChildren(toolbar.element);
 
   /**
    * Tarjetas esqueleto mostradas mientras carga la página.
@@ -138,7 +149,7 @@ export function renderCatalog(root, vm, { onAddToCart, onSortChange } = {}) {
     clear.type = 'button';
     clear.className = 'catalog__clear';
     clear.textContent = 'Clear filters';
-    clear.addEventListener('click', () => vm.clearFilters());
+    clear.addEventListener('click', () => toolbar.clearAll());
     box.append(icon, title, message, clear);
     return box;
   }
