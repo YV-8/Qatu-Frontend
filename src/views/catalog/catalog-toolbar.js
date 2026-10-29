@@ -2,8 +2,9 @@ import './catalog-toolbar.css';
 import '../../components/search-box/search-box.js';
 import '../../components/filter-select/fiter-select.js';
 import '../../components/sort-select/sort-select.js';
+import '../../components/category-filter/category-filter.js';
 
-export function createCatalogToolbar(vm, { onSortChange } = {}) {
+export function createCatalogToolbar(vm, { onSortChange, onCategoryChange } = {}) {
     const element = document.createElement('div');
     element.className = 'catalog-toolbar';
 
@@ -12,8 +13,7 @@ export function createCatalogToolbar(vm, { onSortChange } = {}) {
     const sort = document.createElement('qatu-sort-select');
     sort.setAttribute('label', 'Sort by');
 
-    const category = document.createElement('qatu-filter-select');
-    category.setAttribute('label', 'Category');
+    const category = document.createElement('qatu-category-filter');
 
     const author = document.createElement('qatu-filter-select');
     author.setAttribute('label', 'Author');
@@ -22,7 +22,10 @@ export function createCatalogToolbar(vm, { onSortChange } = {}) {
 
     // Acciones del usuario -> ViewModel
     search.addEventListener('search-change', (event) => vm.setSearch(event.detail.value));
-    category.addEventListener('filter-change', (event) => vm.setCategory(event.detail.value));
+    category.addEventListener('category-change', (event) => {
+        vm.setCategory(event.detail.value);
+        onCategoryChange?.(event.detail.value);
+    });
     author.addEventListener('filter-change', (event) => vm.setAuthor(event.detail.value));
     sort.addEventListener('sort-change', (event) => {
         vm.setSort(event.detail.value);
@@ -50,6 +53,7 @@ export function createCatalogToolbar(vm, { onSortChange } = {}) {
         clear: () => {
             search.value = '';
             category.value = '';
+            category.clearSearch();
             author.value = '';
         },
         dispose: unsubscribe,
