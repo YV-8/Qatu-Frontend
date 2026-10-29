@@ -3,8 +3,12 @@ import '../../components/search-box/search-box.js';
 import '../../components/filter-select/fiter-select.js';
 import '../../components/sort-select/sort-select.js';
 import '../../components/category-filter/category-filter.js';
+import '../../components/price-filter/price-filter.js';
 
-export function createCatalogToolbar(vm, { onSortChange, onCategoryChange } = {}) {
+export function createCatalogToolbar(
+    vm,
+    { onSortChange, onCategoryChange, onPriceChange } = {},
+) {
     const element = document.createElement('div');
     element.className = 'catalog-toolbar';
 
@@ -15,16 +19,22 @@ export function createCatalogToolbar(vm, { onSortChange, onCategoryChange } = {}
 
     const category = document.createElement('qatu-category-filter');
 
+    const price = document.createElement('qatu-price-filter');
+
     const author = document.createElement('qatu-filter-select');
     author.setAttribute('label', 'Author');
 
-    element.append(search, sort, category, author);
+    element.append(search, sort, category, price, author);
 
     // Acciones del usuario -> ViewModel
     search.addEventListener('search-change', (event) => vm.setSearch(event.detail.value));
     category.addEventListener('category-change', (event) => {
         vm.setCategory(event.detail.value);
         onCategoryChange?.(event.detail.value);
+    });
+    price.addEventListener('price-change', (event) => {
+        vm.setPriceRange(event.detail);
+        onPriceChange?.(event.detail);
     });
     author.addEventListener('filter-change', (event) => vm.setAuthor(event.detail.value));
     sort.addEventListener('sort-change', (event) => {
@@ -42,6 +52,7 @@ export function createCatalogToolbar(vm, { onSortChange, onCategoryChange } = {}
         }
         search.value = filters.q;
         category.value = filters.category;
+        price.value = { minPrice: filters.minPrice, maxPrice: filters.maxPrice };
         author.value = filters.author;
         sort.value = currentSort;
     };
@@ -54,6 +65,7 @@ export function createCatalogToolbar(vm, { onSortChange, onCategoryChange } = {}
             search.value = '';
             category.value = '';
             category.clearSearch();
+            price.clear();
             author.value = '';
         },
         dispose: unsubscribe,

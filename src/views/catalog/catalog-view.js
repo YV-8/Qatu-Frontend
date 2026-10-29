@@ -19,7 +19,7 @@ import { createCatalogToolbar } from './catalog-toolbar.js';
 export function renderCatalog(
   root,
   vm,
-  { onAddToCart, onSortChange, onCategoryChange, onFiltersClear } = {},
+  { onAddToCart, onSortChange, onCategoryChange, onPriceChange, onFiltersClear } = {},
 ) {
   const section = document.createElement('section');
   section.className = 'catalog';
@@ -36,7 +36,11 @@ export function renderCatalog(
   const content = section.querySelector('[data-content]');
   const toolbarSlot = section.querySelector('[data-toolbar]');
   const summary = section.querySelector('[data-summary]');
-  const toolbar = createCatalogToolbar(vm, { onSortChange, onCategoryChange });
+  const toolbar = createCatalogToolbar(vm, {
+    onSortChange,
+    onCategoryChange,
+    onPriceChange,
+  });
   toolbarSlot.replaceChildren(toolbar.element);
 
   /**

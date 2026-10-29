@@ -18,6 +18,10 @@
   flex: 0 1 210px;
 }
 
+.catalog-toolbar qatu-price-filter {
+  flex: 0 1 210px;
+}
+
 @media (max-width: 640px) {
   /* Search takes the whole row; the two filters share the next one */
   .catalog-toolbar qatu-filter-select {
@@ -25,6 +29,10 @@
   }
 
   .catalog-toolbar qatu-category-filter {
+    flex: 1 1 calc(50% - var(--space-3));
+  }
+
+  .catalog-toolbar qatu-price-filter {
     flex: 1 1 calc(50% - var(--space-3));
   }
 
