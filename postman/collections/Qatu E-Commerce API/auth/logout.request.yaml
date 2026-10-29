@@ -1,13 +1,12 @@
 $kind: http-request
-name: Logout
 description: Vista "LOG OUT" del menú del mock.
+url: "{{base_url}}/auth/logout"
 method: POST
-url: '{{base_url}}/auth/logout'
-order: 3000
 scripts:
   - type: afterResponse
-    language: text/javascript
     code: |-
       pm.test("Logout devuelve 204", function () {
         pm.response.to.have.status(204);
       });
+    language: text/javascript
+order: 3000

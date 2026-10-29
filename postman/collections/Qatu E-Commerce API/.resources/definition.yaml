@@ -10,14 +10,11 @@ description: |-
   1. Todo cambio al contrato requiere PR revisado por frontend Y backend.
   2. El mock, la documentación y los flujos se administran desde este contrato.
 variables:
-  - key: base_url
-    value: 'http://localhost:4500'
-    description: 'Mock local de Postman. Arrancarlo con: postman mock run postman/mocks/qatu-ecommerce/config.yaml'
-  - key: token
-    value: ''
-    description: 'JWT obtenido de POST /auth/login (se guarda automáticamente en la colección)'
+  base_url: http://localhost:4500
+  token: ""
 auth:
-  type: bearer
-  credentials:
-    - key: token
-      value: '{{token}}'
+  - id: 4ab3ecf3-3bef-493d-b953-d266bcf63c0d
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{token}}"

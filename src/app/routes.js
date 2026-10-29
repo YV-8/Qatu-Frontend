@@ -9,6 +9,7 @@ import '../views/cart/cart-view.js';
 import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmation-vm.js';
 import '../views/purchase-confirmation/purchase-confirmation-view.js';
 import { createAddToCart } from './cart-actions.js';
+import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
 
 /** conserve the cart page future local store */
 function createCartPage(cartViewModel) {
@@ -29,12 +30,46 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
     const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
     const addToCart = createAddToCart({ cartViewModel, navigate });
 
-    const catalogPage = () => {
-        const viewModel = createCatalogVm();
+    const catalogPage = ({ query } = {}) => {
+        const requestedSort = query?.sort;
+        const sort = CATALOG_SORT_OPTIONS.some((option) => option.value === requestedSort)
+            ? requestedSort
+            : SORT_OPTIONS.NEWEST;
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('sort') !== sort) {
+            url.searchParams.set('sort', sort);
+            const path = `${url.pathname}${url.search}${url.hash}`;
+            window.history.replaceState(window.history.state, '', path);
+        }
+
+        const viewModel = createCatalogVm({ sort });
         return mounter.mount((root) => {
-            const dispose = renderCatalog(root, viewModel, { onAddToCart: addToCart });
+            const dispose = renderCatalog(root, viewModel, {
+                onAddToCart: addToCart,
+                onSortChange: (nextSort) => {
+                    const destination = new URL(window.location.href);
+                    destination.searchParams.set('sort', nextSort);
+                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
+                    window.history.pushState({ path }, '', path);
+                },
+            });
             viewModel.load(1);
-            return dispose;
+
+            // Sincronización con back/forward del navegador
+            const handlePopState = () => {
+                const url = new URL(window.location.href);
+                const urlSort = url.searchParams.get('sort');
+                const validSort = CATALOG_SORT_OPTIONS.some((option) => option.value === urlSort)
+                    ? urlSort
+                    : SORT_OPTIONS.NEWEST;
+                viewModel.setSort(validSort);
+            };
+            window.addEventListener('popstate', handlePopState);
+
+            return () => {
+                dispose();
+                window.removeEventListener('popstate', handlePopState);
+            };
         });
     };
 

@@ -1,5 +1,6 @@
 import { Observable } from '../core/observable.js';
 import { productModel } from '../models/product-model.js';
+import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
 
 /**
  * Estados posibles del catálogo (AC: loading, error y empty).
@@ -8,9 +9,10 @@ export const CATALOG_STATUS = Object.freeze({
   LOADING: 'loading',
   READY: 'ready',
   EMPTY: 'empty',
+  EMPTY_SEARCH: 'empty_search',
   ERROR: 'error',
 });
-const EMPTY_FILTERS = Object.freeze({ search: '', category: '', author: '' });
+const EMPTY_FILTERS = Object.freeze({ q: '', category: '', author: '' });
 
 /**
  * Crea el ViewModel del catálogo de productos (FE-US-12).
@@ -22,16 +24,26 @@ const EMPTY_FILTERS = Object.freeze({ search: '', category: '', author: '' });
  * @param {Function} [options.listProducts] Implementación de listado
  *   compatible con `productModel.list` (por defecto, el modelo de productos).
  * @param {number} [options.limit] Tamaño de página por defecto.
- * @returns {{state: Observable, load: Function, goToPage: Function, retry: Function}}
+ * @param {string} [options.sort] Orden inicial válido del catálogo.
+ * @returns {{state: Observable, load: Function, search: Function, setSort: Function,
+ *   clearFilters: Function, goToPage: Function, retry: Function}}
  */
-export function createCatalogVm({ listProducts = productModel.list, limit = 12 } = {}) {
+export function createCatalogVm({
+  listProducts = productModel.list,
+  limit = 12,
+  sort = SORT_OPTIONS.NEWEST,
+} = {}) {
+  const initialSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
+    ? sort
+    : SORT_OPTIONS.NEWEST;
   const state = new Observable({
-    status: CATALOG_STATUS.LOADING,
+    status: CATALOG_STATUS.ERROR,
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
-    error: null,
     filters: { ...EMPTY_FILTERS },
+    sort: initialSort,
     options: { categories: [], authors: [] },
+    error: 'Failed to fetch',
   });
 
   // Correlación de peticiones: evita que una respuesta vieja pise a la nueva.
@@ -49,8 +61,8 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     return { page, limit: pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
   }
 
-  function activeFilters(filters) {
-    return Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+  function hasActiveFilters(filters) {
+    return Object.values(filters).some(Boolean);
   }
 
   function toOption(raw) {
@@ -71,7 +83,7 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
 
     for (const product of products) {
       const category = toOption(product.category);
-      const author = toOption(product.author);
+      const author = toOption(product.author ?? product.seller);
       if (category) categories.set(category.value, category);
       if (author) authors.set(author.value, author);
     }
@@ -92,15 +104,44 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
    */
   async function load(page = 1) {
     const requestId = ++latestRequest;
-    state.set({ ...state.value, status: CATALOG_STATUS.LOADING, error: null });
+    const { q, category, author } = state.value.filters;
+    const { sort } = state.value;
+    state.set({
+      ...state.value,
+      status: CATALOG_STATUS.LOADING,
+      meta: { ...state.value.meta, page },
+      error: null,
+    });
     try {
-      const response = await listProducts({page, limit,
-        ...activeFilters(state.value.filters),});
+      const response = await listProducts({ page, limit, q, category, sort });
       if (requestId !== latestRequest) return; // respuesta obsoleta
-      const products = Array.isArray(response?.data) ? response.data : [];
+      const data = Array.isArray(response?.data) ? response.data : [];
+      // Filtrado local para datos mockeados (cuando el backend no implementa filtros)
+      let products = data;
+      if (q) {
+        const query = q.toLowerCase();
+        products = products.filter(
+          (p) =>
+            p.name?.toLowerCase().includes(query) ||
+            p.description?.toLowerCase().includes(query)
+        );
+      }
+      if (category) {
+        products = products.filter((p) => p.category?.id === category || p.category?.slug === category);
+      }
+      if (author) {
+        products = products.filter((product) => {
+          const option = toOption(product.author ?? product.seller);
+          return option?.value === author;
+        });
+      }
+      // AC: "sin resultados" de una búsqueda ≠ catálogo vacío.
+      const emptyStatus = hasActiveFilters(state.value.filters)
+        ? CATALOG_STATUS.EMPTY_SEARCH
+        : CATALOG_STATUS.EMPTY;
       state.set({
         ...state.value,
-        status: products.length ? CATALOG_STATUS.READY : CATALOG_STATUS.EMPTY,
+        status: products.length ? CATALOG_STATUS.READY : emptyStatus,
         products,
         meta: normalizeMeta(response?.meta, page),
         options: mergeOptions(state.value.options, products),
@@ -117,16 +158,68 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     }
   }
 
-  function setFilter(name, value) {
-    const filters = state.value.filters;
-    if (filters[name] === value) return Promise.resolve();
-    state.set({ ...state.value, filters: { ...filters, [name]: value } });
+  /**
+   * Aplica un término de búsqueda y recarga desde la página 1.
+   *
+   * @param {string} query Texto a buscar (queda como filtro activo).
+   * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
+   */
+  function search(query) {
+    const q = typeof query === 'string' ? query.trim() : '';
+    state.set({
+      ...state.value,
+      status: CATALOG_STATUS.LOADING,
+      filters: { ...state.value.filters, q },
+      error: null,
+    });
+    return load(1);
+  }
+
+  function updateFilter(name, value) {
+    state.set({
+      ...state.value,
+      status: CATALOG_STATUS.LOADING,
+      filters: { ...state.value.filters, [name]: value },
+      error: null,
+    });
     return load(1);
   }
 
   return {
     state,
     load,
+    search,
+    setSearch: search,
+    setCategory: (category) => updateFilter('category', category),
+    setAuthor: (author) => updateFilter('author', author),
+    setSort: (sort) => {
+      const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
+        ? sort
+        : SORT_OPTIONS.NEWEST;
+
+      state.set({
+        ...state.value,
+        status: CATALOG_STATUS.LOADING,
+        sort: nextSort,
+        error: null,
+      });
+      return load(1);
+    },
+    /**
+     * Limpia todos los filtros activos y recarga el catálogo (AC:
+     * botón "Limpiar filtros" del estado sin resultados).
+     *
+     * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
+     */
+    clearFilters: () => {
+      state.set({
+        ...state.value,
+        status: CATALOG_STATUS.LOADING,
+        filters: { ...EMPTY_FILTERS },
+        error: null,
+      });
+      return load(1);
+    },
     /**
      * Navega a una página del catálogo.
      * @param {number} page Página destino (base 1).

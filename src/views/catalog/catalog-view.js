@@ -12,10 +12,11 @@ import { createCatalogToolbar } from './catalog-toolbar.js';
  * No llama al backend directamente: toda la lógica vive en el viewmodel.
  *
  * @param {HTMLElement} root Elemento contenedor (por ejemplo #app).
- * @param {{state: Observable, retry: Function, goToPage: Function}} vm ViewModel.
+ * @param {{state: Observable, retry: Function, search: Function,
+ *   clearFilters: Function, goToPage: Function}} vm ViewModel.
  * @returns {() => void} Función que desuscribe la vista del viewmodel.
  */
-export function renderCatalog(root, vm, { onAddToCart } = {}) {
+export function renderCatalog(root, vm, { onAddToCart, onSortChange } = {}) {
   const section = document.createElement('section');
   section.className = 'catalog';
   section.innerHTML = `
@@ -29,7 +30,7 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
 
   const content = section.querySelector('[data-content]');
   const summary = section.querySelector('[data-summary]');
-  const toolbar = createCatalogToolbar(vm);
+  const toolbar = createCatalogToolbar(vm, { onSortChange });
   content.before(toolbar.element);
 
   /**
@@ -67,14 +68,14 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
     box.setAttribute('role', 'alert');
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
-    title.textContent = 'No pudimos cargar los productos';
+    title.textContent = 'We could not load the products';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
     message.textContent = detail;
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'catalog__retry';
-    retry.textContent = 'Reintentar';
+    retry.textContent = 'Retry';
     retry.addEventListener('click', () => vm.retry());
     box.append(title, message, retry);
     return box;
@@ -92,14 +93,53 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
     title.textContent = hasFilters
-      ? 'Sin resultados para tu búsqueda'
-      : 'No se encontraron productos';
+      ? 'No results for your search'
+      : 'No products found';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
     message.textContent = hasFilters
-      ? 'Probá con otras palabras o quitá algún filtro.'
-      : 'Probá volver más tarde o con otros filtros.';
+      ? 'Try other words or remove a filter.'
+      : 'Try again later or with other filters.';
     box.append(title, message);
+    return box;
+  }
+
+  /**
+   * Estado vacío de una búsqueda (FE-US-19): sugiere ampliar la búsqueda
+   * y ofrece limpiar los filtros. Se distingue del estado de error, que
+   * ofrece reintentar.
+   *
+   * @param {string} query Término buscado.
+   * @returns {HTMLElement} Bloque de sin resultados.
+   */
+  function renderEmptySearch(query) {
+    const box = document.createElement('div');
+    box.className = 'catalog__state catalog__state--search';
+    box.setAttribute('role', 'status');
+    const icon = document.createElement('span');
+    icon.className = 'catalog__state-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = `
+      <svg viewBox="0 0 48 48" focusable="false">
+        <circle cx="21" cy="21" r="11" fill="none" stroke="currentColor" stroke-width="3" />
+        <path d="m29 29 9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+      </svg>
+    `;
+    const title = document.createElement('p');
+    title.className = 'catalog__state-title';
+    title.textContent = query
+      ? `No results for “${query}”`
+      : 'No products with those filters';
+    const message = document.createElement('p');
+    message.className = 'catalog__state-detail';
+    message.textContent =
+      'Try shorter words, fewer terms, or check your spelling.';
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'catalog__clear';
+    clear.textContent = 'Clear filters';
+    clear.addEventListener('click', () => vm.clearFilters());
+    box.append(icon, title, message, clear);
     return box;
   }
 
@@ -136,7 +176,6 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
    *
    * @param {{status: string, products: Object[], meta: Object, error: string}} state Estado.
    */
-  const hasActiveFilters = (filters) => Object.values(filters ?? {}).some(Boolean);
   function render(state) {
     const hasSummary = state.status === CATALOG_STATUS.READY;
     summary.hidden = !hasSummary;
@@ -153,7 +192,10 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
         content.replaceChildren(renderError(state.error));
         break;
       case CATALOG_STATUS.EMPTY:
-        content.replaceChildren(renderEmpty(hasActiveFilters(state.filters)));
+        content.replaceChildren(renderEmpty(false));
+        break;
+      case CATALOG_STATUS.EMPTY_SEARCH:
+        content.replaceChildren(renderEmptySearch(state.filters.q));
         break;
       default:
         content.replaceChildren(renderReady(state.products, state.meta));
@@ -161,5 +203,9 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
   }
 
   render(vm.state.value);
-  return vm.state.subscribe(render);
+  const unsubscribe = vm.state.subscribe(render);
+  return () => {
+    unsubscribe();
+    toolbar.dispose();
+  };
 }
