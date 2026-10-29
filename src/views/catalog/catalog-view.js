@@ -16,7 +16,7 @@ import { createCatalogToolbar } from './catalog-toolbar.js';
  *   clearFilters: Function, goToPage: Function}} vm ViewModel.
  * @returns {() => void} Función que desuscribe la vista del viewmodel.
  */
-export function renderCatalog(root, vm, { onAddToCart } = {}) {
+export function renderCatalog(root, vm, { onAddToCart, onSortChange } = {}) {
   const section = document.createElement('section');
   section.className = 'catalog';
   section.innerHTML = `
@@ -30,7 +30,7 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
 
   const content = section.querySelector('[data-content]');
   const summary = section.querySelector('[data-summary]');
-  const toolbar = createCatalogToolbar(vm);
+  const toolbar = createCatalogToolbar(vm, { onSortChange });
   content.before(toolbar.element);
 
   /**

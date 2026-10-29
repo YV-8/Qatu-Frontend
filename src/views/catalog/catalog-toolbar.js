@@ -1,12 +1,16 @@
 import './catalog-toolbar.css';
 import '../../components/search-box/search-box.js';
 import '../../components/filter-select/fiter-select.js';
+import '../../components/sort-select/sort-select.js';
 
-export function createCatalogToolbar(vm) {
+export function createCatalogToolbar(vm, { onSortChange } = {}) {
     const element = document.createElement('div');
     element.className = 'catalog-toolbar';
 
     const search = document.createElement('qatu-search-box');
+
+    const sort = document.createElement('qatu-sort-select');
+    sort.setAttribute('label', 'Sort by');
 
     const category = document.createElement('qatu-filter-select');
     category.setAttribute('label', 'Category');
@@ -14,16 +18,20 @@ export function createCatalogToolbar(vm) {
     const author = document.createElement('qatu-filter-select');
     author.setAttribute('label', 'Author');
 
-    element.append(search, category, author);
+    element.append(search, sort, category, author);
 
     // Acciones del usuario -> ViewModel
     search.addEventListener('search-change', (event) => vm.setSearch(event.detail.value));
     category.addEventListener('filter-change', (event) => vm.setCategory(event.detail.value));
     author.addEventListener('filter-change', (event) => vm.setAuthor(event.detail.value));
+    sort.addEventListener('sort-change', (event) => {
+        vm.setSort(event.detail.value);
+        onSortChange?.(event.detail.value);
+    });
 
     // ViewModel -> listas de las pastillas (solo si cambiaron)
     let lastOptions = null;
-    const syncState = ({ options, filters }) => {
+    const syncState = ({ options, filters, sort: currentSort }) => {
         if (options !== lastOptions) {
             lastOptions = options;
             category.options = options.categories;
@@ -32,6 +40,7 @@ export function createCatalogToolbar(vm) {
         search.value = filters.q;
         category.value = filters.category;
         author.value = filters.author;
+        sort.value = currentSort;
     };
     syncState(vm.state.value);
     const unsubscribe = vm.state.subscribe(syncState);

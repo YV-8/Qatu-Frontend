@@ -1,3 +1,5 @@
+import { SORT_OPTIONS } from './product-sort-options.js';
+
 /**
  * Datos temporales del modelo mientras el catálogo no consume el backend.
  * Cada producto representa la forma que la vista recibe después de resolver
@@ -153,6 +155,7 @@ const demoProducts = [
   },
 ].map((product, index) => {
   const photo = product.photo || `https://picsum.photos/seed/${product.id}/640/420`;
+  const createdAt = new Date(Date.now() - index * 86400000 * 7);
   return {
     ...product,
     photo,
@@ -165,6 +168,7 @@ const demoProducts = [
       id: `seller_${String((index % 4) + 1).padStart(2, '0')}`,
       name: ['Qatu Tech', 'Casa Andina', 'Mercado Creativo', 'Tienda Central'][index % 4],
     },
+    createdAt,
   };
 });
 
@@ -178,13 +182,24 @@ export const productModel = {
   /**
    * Devuelve una página de productos de demostración.
    *
-   * @param {{page?: number, limit?: number}} options Opciones de paginación.
+   * @param {{page?: number, limit?: number, sort?: string}} options Opciones de listado.
    * @returns {Promise<{data: Object[], meta: {page: number, limit: number, total: number}}>} Página del catálogo.
    */
-  async list({ page = 1, limit = 12 } = {}) {
+  async list({ page = 1, limit = 12, sort = SORT_OPTIONS.NEWEST } = {}) {
+    const sortedProducts = [...demoProducts];
+    if (sort === SORT_OPTIONS.NEWEST) {
+      sortedProducts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    } else if (sort === SORT_OPTIONS.PRICE_ASC) {
+      sortedProducts.sort((a, b) => a.price - b.price);
+    } else if (sort === SORT_OPTIONS.PRICE_DESC) {
+      sortedProducts.sort((a, b) => b.price - a.price);
+    } else if (sort === SORT_OPTIONS.RATING) {
+      sortedProducts.sort((a, b) => b.rating - a.rating);
+    }
+
     const start = (page - 1) * limit;
     return {
-      data: demoProducts.slice(start, start + limit),
+      data: sortedProducts.slice(start, start + limit),
       meta: { page, limit, total: demoProducts.length },
     };
   },

@@ -1,5 +1,6 @@
 import { Observable } from '../core/observable.js';
 import { productModel } from '../models/product-model.js';
+import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
 
 /**
  * Estados posibles del catálogo (AC: loading, error y empty).
@@ -23,15 +24,24 @@ const EMPTY_FILTERS = Object.freeze({ q: '', category: '', author: '' });
  * @param {Function} [options.listProducts] Implementación de listado
  *   compatible con `productModel.list` (por defecto, el modelo de productos).
  * @param {number} [options.limit] Tamaño de página por defecto.
- * @returns {{state: Observable, load: Function, search: Function,
+ * @param {string} [options.sort] Orden inicial válido del catálogo.
+ * @returns {{state: Observable, load: Function, search: Function, setSort: Function,
  *   clearFilters: Function, goToPage: Function, retry: Function}}
  */
-export function createCatalogVm({ listProducts = productModel.list, limit = 12 } = {}) {
+export function createCatalogVm({
+  listProducts = productModel.list,
+  limit = 12,
+  sort = SORT_OPTIONS.NEWEST,
+} = {}) {
+  const initialSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
+    ? sort
+    : SORT_OPTIONS.NEWEST;
   const state = new Observable({
     status: CATALOG_STATUS.ERROR,
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
     filters: { ...EMPTY_FILTERS },
+    sort: initialSort,
     options: { categories: [], authors: [] },
     error: 'Failed to fetch',
   });
@@ -95,6 +105,7 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
   async function load(page = 1) {
     const requestId = ++latestRequest;
     const { q, category, author } = state.value.filters;
+    const { sort } = state.value;
     state.set({
       ...state.value,
       status: CATALOG_STATUS.LOADING,
@@ -102,7 +113,7 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
       error: null,
     });
     try {
-      const response = await listProducts({ page, limit, q, category });
+      const response = await listProducts({ page, limit, q, category, sort });
       if (requestId !== latestRequest) return; // respuesta obsoleta
       const data = Array.isArray(response?.data) ? response.data : [];
       // Filtrado local para datos mockeados (cuando el backend no implementa filtros)
@@ -181,6 +192,19 @@ export function createCatalogVm({ listProducts = productModel.list, limit = 12 }
     setSearch: search,
     setCategory: (category) => updateFilter('category', category),
     setAuthor: (author) => updateFilter('author', author),
+    setSort: (sort) => {
+      const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
+        ? sort
+        : SORT_OPTIONS.NEWEST;
+
+      state.set({
+        ...state.value,
+        status: CATALOG_STATUS.LOADING,
+        sort: nextSort,
+        error: null,
+      });
+      return load(1);
+    },
     /**
      * Limpia todos los filtros activos y recarga el catálogo (AC:
      * botón "Limpiar filtros" del estado sin resultados).

@@ -1,14 +1,7 @@
 import { http } from '../core/http-client.js';
+import { SORT_OPTIONS } from './product-sort-options.js';
 
-/**
- * Opciones de ordenamiento soportadas por el contrato de listado de productos.
- */
-export const SORT_OPTIONS = Object.freeze({
-  NEWEST: 'newest',
-  PRICE_ASC: 'price_asc',
-  PRICE_DESC: 'price_desc',
-  NAME_ASC: 'name_asc',
-});
+export { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from './product-sort-options.js';
 
 /**
  * Servicio de productos: capa de datos del catálogo.
