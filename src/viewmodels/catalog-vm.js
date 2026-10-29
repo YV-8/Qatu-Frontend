@@ -23,15 +23,19 @@ const EMPTY_FILTERS = Object.freeze({ q: '', category: '', author: '' });
  * @param {Object} [options] Opciones inyectables (para tests/demo).
  * @param {Function} [options.listProducts] Implementación de listado
  *   compatible con `productModel.list` (por defecto, el modelo de productos).
+ * @param {Function} [options.listCategories] Fuente independiente de categorías.
  * @param {number} [options.limit] Tamaño de página por defecto.
  * @param {string} [options.sort] Orden inicial válido del catálogo.
+ * @param {string} [options.category] Categoría inicial obtenida de la URL.
  * @returns {{state: Observable, load: Function, search: Function, setSort: Function,
  *   clearFilters: Function, goToPage: Function, retry: Function}}
  */
 export function createCatalogVm({
   listProducts = productModel.list,
+  listCategories = productModel.listCategories,
   limit = 12,
   sort = SORT_OPTIONS.NEWEST,
+  category = '',
 } = {}) {
   const initialSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
     ? sort
@@ -40,7 +44,7 @@ export function createCatalogVm({
     status: CATALOG_STATUS.ERROR,
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
-    filters: { ...EMPTY_FILTERS },
+    filters: { ...EMPTY_FILTERS, category: String(category ?? '') },
     sort: initialSort,
     options: { categories: [], authors: [] },
     error: 'Failed to fetch',
@@ -48,6 +52,7 @@ export function createCatalogVm({
 
   // Correlación de peticiones: evita que una respuesta vieja pise a la nueva.
   let latestRequest = 0;
+  let categoryOptionsPromise;
 
   /**
    * Normaliza los metadatos del contrato { page, limit, total } y agrega
@@ -70,7 +75,7 @@ export function createCatalogVm({
 
     if (typeof raw === 'object') {
       const label = raw.name ?? raw.label ?? raw.title ?? raw.id;
-      const value = raw.id ?? raw.slug ?? label;
+      const value = raw.value ?? raw.id ?? raw.slug ?? label;
       return label == null ? null : { value: String(value), label: String(label) };
     }
 
@@ -82,9 +87,14 @@ export function createCatalogVm({
     const authors = new Map(current.authors.map((option) => [option.value, option]));
 
     for (const product of products) {
-      const category = toOption(product.category);
+      const productCategories = Array.isArray(product.category)
+        ? product.category
+        : [product.category];
+      for (const rawCategory of productCategories) {
+        const category = toOption(rawCategory);
+        if (category) categories.set(category.value, category);
+      }
       const author = toOption(product.author ?? product.seller);
-      if (category) categories.set(category.value, category);
       if (author) authors.set(author.value, author);
     }
 
@@ -94,6 +104,14 @@ export function createCatalogVm({
 
     const sorted = (map) => [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
     return { categories: sorted(categories), authors: sorted(authors) };
+  }
+
+  function getCategoryOptions() {
+    if (typeof listCategories !== 'function') return Promise.resolve([]);
+    categoryOptionsPromise ??= Promise.resolve(listCategories())
+      .then((categories) => (Array.isArray(categories) ? categories : []))
+      .catch(() => []);
+    return categoryOptionsPromise;
   }
   /**
    * Carga una página del catálogo, dejando el estado en loading mientras
@@ -113,7 +131,10 @@ export function createCatalogVm({
       error: null,
     });
     try {
-      const response = await listProducts({ page, limit, q, category, sort });
+      const [response, availableCategories] = await Promise.all([
+        listProducts({ page, limit, q, category, sort }),
+        getCategoryOptions(),
+      ]);
       if (requestId !== latestRequest) return; // respuesta obsoleta
       const data = Array.isArray(response?.data) ? response.data : [];
       // Filtrado local para datos mockeados (cuando el backend no implementa filtros)
@@ -127,7 +148,15 @@ export function createCatalogVm({
         );
       }
       if (category) {
-        products = products.filter((p) => p.category?.id === category || p.category?.slug === category);
+        products = products.filter((product) => {
+          const productCategories = Array.isArray(product.category)
+            ? product.category
+            : [product.category];
+          return productCategories.some((item) => {
+            const option = toOption(item);
+            return option?.value === category;
+          });
+        });
       }
       if (author) {
         products = products.filter((product) => {
@@ -144,7 +173,12 @@ export function createCatalogVm({
         status: products.length ? CATALOG_STATUS.READY : emptyStatus,
         products,
         meta: normalizeMeta(response?.meta, page),
-        options: mergeOptions(state.value.options, products),
+        options: mergeOptions({
+          ...state.value.options,
+          categories: availableCategories.length
+            ? availableCategories.map(toOption).filter(Boolean)
+            : state.value.options.categories,
+        }, products),
         error: null,
       });
     } catch (error) {

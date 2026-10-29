@@ -179,14 +179,53 @@ const demoProducts = [
  * conectar el backend sin modificar el ViewModel ni los componentes.
  */
 export const productModel = {
+  /** Devuelve todas las categorías del catálogo, sin depender de la página actual. */
+  async listCategories() {
+    const categories = new Map();
+    for (const product of demoProducts) {
+      const productCategories = Array.isArray(product.category)
+        ? product.category
+        : [product.category];
+      for (const category of productCategories) {
+        if (!category) continue;
+        const value = String(category.id ?? category.slug ?? category.name ?? category);
+        const label = String(category.name ?? category.label ?? category);
+        categories.set(value, { value, label });
+      }
+    }
+    return [...categories.values()].sort((a, b) => a.label.localeCompare(b.label, 'es'));
+  },
+
   /**
    * Devuelve una página de productos de demostración.
    *
-   * @param {{page?: number, limit?: number, sort?: string}} options Opciones de listado.
+   * @param {{page?: number, limit?: number, sort?: string, q?: string,
+   *   category?: string}} options Opciones de listado.
    * @returns {Promise<{data: Object[], meta: {page: number, limit: number, total: number}}>} Página del catálogo.
    */
-  async list({ page = 1, limit = 12, sort = SORT_OPTIONS.NEWEST } = {}) {
-    const sortedProducts = [...demoProducts];
+  async list({
+    page = 1,
+    limit = 12,
+    sort = SORT_OPTIONS.NEWEST,
+    q = '',
+    category = '',
+  } = {}) {
+    const query = String(q).trim().toLocaleLowerCase('es');
+    const categoryValue = String(category);
+    const filteredProducts = demoProducts.filter((product) => {
+      const searchableText = `${product.name ?? ''} ${product.description ?? ''}`
+        .toLocaleLowerCase('es');
+      const productCategories = Array.isArray(product.category)
+        ? product.category
+        : [product.category];
+      const belongsToCategory = !categoryValue || productCategories.some((item) => {
+        if (typeof item === 'string') return item === categoryValue;
+        return String(item?.id ?? item?.slug ?? item?.name ?? '') === categoryValue;
+      });
+      return (!query || searchableText.includes(query)) && belongsToCategory;
+    });
+
+    const sortedProducts = [...filteredProducts];
     if (sort === SORT_OPTIONS.NEWEST) {
       sortedProducts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     } else if (sort === SORT_OPTIONS.PRICE_ASC) {
@@ -200,7 +239,7 @@ export const productModel = {
     const start = (page - 1) * limit;
     return {
       data: sortedProducts.slice(start, start + limit),
-      meta: { page, limit, total: demoProducts.length },
+      meta: { page, limit, total: filteredProducts.length },
     };
   },
 
