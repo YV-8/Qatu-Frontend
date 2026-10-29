@@ -32,6 +32,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
 
     const catalogPage = ({ query } = {}) => {
         const requestedSort = query?.sort;
+        const category = query?.categoryId ?? '';
         const sort = CATALOG_SORT_OPTIONS.some((option) => option.value === requestedSort)
             ? requestedSort
             : SORT_OPTIONS.NEWEST;
@@ -42,13 +43,26 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             window.history.replaceState(window.history.state, '', path);
         }
 
-        const viewModel = createCatalogVm({ sort });
+        const viewModel = createCatalogVm({ sort, category });
         return mounter.mount((root) => {
             const dispose = renderCatalog(root, viewModel, {
                 onAddToCart: addToCart,
                 onSortChange: (nextSort) => {
                     const destination = new URL(window.location.href);
                     destination.searchParams.set('sort', nextSort);
+                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
+                    window.history.pushState({ path }, '', path);
+                },
+                onCategoryChange: (categoryId) => {
+                    const destination = new URL(window.location.href);
+                    if (categoryId) destination.searchParams.set('categoryId', categoryId);
+                    else destination.searchParams.delete('categoryId');
+                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
+                    window.history.pushState({ path }, '', path);
+                },
+                onFiltersClear: () => {
+                    const destination = new URL(window.location.href);
+                    destination.searchParams.delete('categoryId');
                     const path = `${destination.pathname}${destination.search}${destination.hash}`;
                     window.history.pushState({ path }, '', path);
                 },
@@ -63,6 +77,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                     ? urlSort
                     : SORT_OPTIONS.NEWEST;
                 viewModel.setSort(validSort);
+                viewModel.setCategory(url.searchParams.get('categoryId') ?? '');
             };
             window.addEventListener('popstate', handlePopState);
 
