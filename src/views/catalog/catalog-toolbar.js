@@ -7,7 +7,7 @@ import '../../components/price-filter/price-filter.js';
 
 export function createCatalogToolbar(
     vm,
-    { onSortChange, onCategoryChange, onPriceChange } = {},
+    { onSortChange, onCategoryChange, onPriceChange, onFiltersClear } = {},
 ) {
     const element = document.createElement('div');
     element.className = 'catalog-toolbar';
@@ -24,7 +24,26 @@ export function createCatalogToolbar(
     const author = document.createElement('qatu-filter-select');
     author.setAttribute('label', 'Author');
 
-    element.append(search, sort, category, price, author);
+    const clearFilters = document.createElement('button');
+    clearFilters.type = 'button';
+    clearFilters.className = 'catalog-toolbar__clear';
+    clearFilters.textContent = 'Clear filters';
+
+    element.append(search, sort, category, price, author, clearFilters);
+
+    const clearControls = () => {
+        search.value = '';
+        category.value = '';
+        category.clearSearch();
+        price.clear();
+        author.value = '';
+    };
+
+    const clearAll = () => {
+        clearControls();
+        vm.clearFilters();
+        onFiltersClear?.();
+    };
 
     // Acciones del usuario -> ViewModel
     search.addEventListener('search-change', (event) => vm.setSearch(event.detail.value));
@@ -41,6 +60,7 @@ export function createCatalogToolbar(
         vm.setSort(event.detail.value);
         onSortChange?.(event.detail.value);
     });
+    clearFilters.addEventListener('click', clearAll);
 
     // ViewModel -> listas de las pastillas (solo si cambiaron)
     let lastOptions = null;
@@ -55,19 +75,15 @@ export function createCatalogToolbar(
         price.value = { minPrice: filters.minPrice, maxPrice: filters.maxPrice };
         author.value = filters.author;
         sort.value = currentSort;
+        clearFilters.disabled = !Object.values(filters).some(Boolean);
     };
     syncState(vm.state.value);
     const unsubscribe = vm.state.subscribe(syncState);
 
     return {
         element,
-        clear: () => {
-            search.value = '';
-            category.value = '';
-            category.clearSearch();
-            price.clear();
-            author.value = '';
-        },
+        clear: clearControls,
+        clearAll,
         dispose: unsubscribe,
     };
 }

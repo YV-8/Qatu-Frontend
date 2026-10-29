@@ -40,6 +40,7 @@ export function renderCatalog(
     onSortChange,
     onCategoryChange,
     onPriceChange,
+    onFiltersClear,
   });
   toolbarSlot.replaceChildren(toolbar.element);
 
@@ -148,11 +149,7 @@ export function renderCatalog(
     clear.type = 'button';
     clear.className = 'catalog__clear';
     clear.textContent = 'Clear filters';
-    clear.addEventListener('click', () => {
-      toolbar.clear();
-      vm.clearFilters();
-      onFiltersClear?.();
-    });
+    clear.addEventListener('click', () => toolbar.clearAll());
     box.append(icon, title, message, clear);
     return box;
   }
