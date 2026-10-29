@@ -200,7 +200,8 @@ export const productModel = {
    * Devuelve una página de productos de demostración.
    *
    * @param {{page?: number, limit?: number, sort?: string, q?: string,
-   *   category?: string}} options Opciones de listado.
+   *   category?: string, minPrice?: string|number, maxPrice?: string|number}} options
+   *   Opciones de listado.
    * @returns {Promise<{data: Object[], meta: {page: number, limit: number, total: number}}>} Página del catálogo.
    */
   async list({
@@ -209,9 +210,13 @@ export const productModel = {
     sort = SORT_OPTIONS.NEWEST,
     q = '',
     category = '',
+    minPrice = '',
+    maxPrice = '',
   } = {}) {
     const query = String(q).trim().toLocaleLowerCase('es');
     const categoryValue = String(category);
+    const minimum = minPrice === '' ? null : Number(minPrice);
+    const maximum = maxPrice === '' ? null : Number(maxPrice);
     const filteredProducts = demoProducts.filter((product) => {
       const searchableText = `${product.name ?? ''} ${product.description ?? ''}`
         .toLocaleLowerCase('es');
@@ -222,7 +227,12 @@ export const productModel = {
         if (typeof item === 'string') return item === categoryValue;
         return String(item?.id ?? item?.slug ?? item?.name ?? '') === categoryValue;
       });
-      return (!query || searchableText.includes(query)) && belongsToCategory;
+      const price = Number(product.price);
+      const belongsToPriceRange = (minimum == null || price >= minimum)
+        && (maximum == null || price <= maximum);
+      return (!query || searchableText.includes(query))
+        && belongsToCategory
+        && belongsToPriceRange;
     });
 
     const sortedProducts = [...filteredProducts];

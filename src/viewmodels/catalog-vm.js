@@ -12,7 +12,19 @@ export const CATALOG_STATUS = Object.freeze({
   EMPTY_SEARCH: 'empty_search',
   ERROR: 'error',
 });
-const EMPTY_FILTERS = Object.freeze({ q: '', category: '', author: '' });
+const EMPTY_FILTERS = Object.freeze({
+  q: '',
+  category: '',
+  author: '',
+  minPrice: '',
+  maxPrice: '',
+});
+
+function normalizePrice(value) {
+  if (value === '' || value == null) return '';
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? String(number) : '';
+}
 
 /**
  * Crea el ViewModel del catálogo de productos (FE-US-12).
@@ -27,6 +39,8 @@ const EMPTY_FILTERS = Object.freeze({ q: '', category: '', author: '' });
  * @param {number} [options.limit] Tamaño de página por defecto.
  * @param {string} [options.sort] Orden inicial válido del catálogo.
  * @param {string} [options.category] Categoría inicial obtenida de la URL.
+ * @param {string|number} [options.minPrice] Precio mínimo inicial.
+ * @param {string|number} [options.maxPrice] Precio máximo inicial.
  * @returns {{state: Observable, load: Function, search: Function, setSort: Function,
  *   clearFilters: Function, goToPage: Function, retry: Function}}
  */
@@ -36,15 +50,26 @@ export function createCatalogVm({
   limit = 12,
   sort = SORT_OPTIONS.NEWEST,
   category = '',
+  minPrice = '',
+  maxPrice = '',
 } = {}) {
   const initialSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
     ? sort
     : SORT_OPTIONS.NEWEST;
+  const normalizedMinPrice = normalizePrice(minPrice);
+  const normalizedMaxPrice = normalizePrice(maxPrice);
+  const hasInvalidRange = normalizedMinPrice !== '' && normalizedMaxPrice !== ''
+    && Number(normalizedMinPrice) > Number(normalizedMaxPrice);
   const state = new Observable({
     status: CATALOG_STATUS.ERROR,
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
-    filters: { ...EMPTY_FILTERS, category: String(category ?? '') },
+    filters: {
+      ...EMPTY_FILTERS,
+      category: String(category ?? ''),
+      minPrice: hasInvalidRange ? '' : normalizedMinPrice,
+      maxPrice: hasInvalidRange ? '' : normalizedMaxPrice,
+    },
     sort: initialSort,
     options: { categories: [], authors: [] },
     error: 'Failed to fetch',
@@ -122,7 +147,7 @@ export function createCatalogVm({
    */
   async function load(page = 1) {
     const requestId = ++latestRequest;
-    const { q, category, author } = state.value.filters;
+    const { q, category, author, minPrice, maxPrice } = state.value.filters;
     const { sort } = state.value;
     state.set({
       ...state.value,
@@ -132,7 +157,7 @@ export function createCatalogVm({
     });
     try {
       const [response, availableCategories] = await Promise.all([
-        listProducts({ page, limit, q, category, sort }),
+        listProducts({ page, limit, q, category, minPrice, maxPrice, sort }),
         getCategoryOptions(),
       ]);
       if (requestId !== latestRequest) return; // respuesta obsoleta
@@ -163,6 +188,12 @@ export function createCatalogVm({
           const option = toOption(product.author ?? product.seller);
           return option?.value === author;
         });
+      }
+      if (minPrice !== '') {
+        products = products.filter((product) => Number(product.price) >= Number(minPrice));
+      }
+      if (maxPrice !== '') {
+        products = products.filter((product) => Number(product.price) <= Number(maxPrice));
       }
       // AC: "sin resultados" de una búsqueda ≠ catálogo vacío.
       const emptyStatus = hasActiveFilters(state.value.filters)
@@ -219,6 +250,24 @@ export function createCatalogVm({
     return load(1);
   }
 
+  function setPriceRange({ minPrice: nextMin = '', maxPrice: nextMax = '' } = {}) {
+    const normalizedMin = normalizePrice(nextMin);
+    const normalizedMax = normalizePrice(nextMax);
+    const invalidRange = normalizedMin !== '' && normalizedMax !== ''
+      && Number(normalizedMin) > Number(normalizedMax);
+    state.set({
+      ...state.value,
+      status: CATALOG_STATUS.LOADING,
+      filters: {
+        ...state.value.filters,
+        minPrice: invalidRange ? '' : normalizedMin,
+        maxPrice: invalidRange ? '' : normalizedMax,
+      },
+      error: null,
+    });
+    return load(1);
+  }
+
   return {
     state,
     load,
@@ -226,6 +275,7 @@ export function createCatalogVm({
     setSearch: search,
     setCategory: (category) => updateFilter('category', category),
     setAuthor: (author) => updateFilter('author', author),
+    setPriceRange,
     setSort: (sort) => {
       const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
         ? sort
