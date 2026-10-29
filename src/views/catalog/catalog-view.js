@@ -19,7 +19,16 @@ import { createCatalogToolbar } from './catalog-toolbar.js';
 export function renderCatalog(
   root,
   vm,
-  { onAddToCart, onSortChange, onCategoryChange, onPriceChange, onFiltersClear } = {},
+  {
+    onAddToCart,
+    onSearchChange,
+    onSortChange,
+    onCategoryChange,
+    onPriceChange,
+    onAuthorChange,
+    onPageChange,
+    onFiltersClear,
+  } = {},
 ) {
   const section = document.createElement('section');
   section.className = 'catalog';
@@ -37,9 +46,11 @@ export function renderCatalog(
   const toolbarSlot = section.querySelector('[data-toolbar]');
   const summary = section.querySelector('[data-summary]');
   const toolbar = createCatalogToolbar(vm, {
+    onSearchChange,
     onSortChange,
     onCategoryChange,
     onPriceChange,
+    onAuthorChange,
     onFiltersClear,
   });
   toolbarSlot.replaceChildren(toolbar.element);
@@ -168,7 +179,10 @@ export function renderCatalog(
     for (const product of products) grid.append(createProductCard(product, { onAddToCart }));
     const pagination = createPagination({
       meta,
-      onPageChange: (page) => vm.goToPage(page),
+      onPageChange: (page) => {
+        vm.goToPage(page);
+        onPageChange?.(page);
+      },
     });
     const wrapper = document.createElement('div');
     wrapper.append(grid, pagination);
@@ -188,7 +202,11 @@ export function renderCatalog(
    * @param {{status: string, products: Object[], meta: Object, error: string}} state Estado.
    */
   function render(state) {
-    const hasSummary = state.status === CATALOG_STATUS.READY;
+    const hasSummary = [
+      CATALOG_STATUS.READY,
+      CATALOG_STATUS.EMPTY,
+      CATALOG_STATUS.EMPTY_SEARCH,
+    ].includes(state.status);
     summary.hidden = !hasSummary;
     if (hasSummary) {
       summary.textContent =

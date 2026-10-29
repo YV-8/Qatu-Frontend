@@ -8,7 +8,14 @@ import { SORT_OPTIONS } from '../../models/product-sort-options.js';
 
 export function createCatalogToolbar(
     vm,
-    { onSortChange, onCategoryChange, onPriceChange, onFiltersClear } = {},
+    {
+        onSearchChange,
+        onSortChange,
+        onCategoryChange,
+        onPriceChange,
+        onAuthorChange,
+        onFiltersClear,
+    } = {},
 ) {
     const element = document.createElement('div');
     element.className = 'catalog-toolbar';
@@ -47,7 +54,10 @@ export function createCatalogToolbar(
     };
 
     // Acciones del usuario -> ViewModel
-    search.addEventListener('search-change', (event) => vm.setSearch(event.detail.value));
+    search.addEventListener('search-change', (event) => {
+        vm.setSearch(event.detail.value);
+        onSearchChange?.(event.detail.value);
+    });
     category.addEventListener('category-change', (event) => {
         vm.setCategory(event.detail.value);
         onCategoryChange?.(event.detail.value);
@@ -56,7 +66,10 @@ export function createCatalogToolbar(
         vm.setPriceRange(event.detail);
         onPriceChange?.(event.detail);
     });
-    author.addEventListener('filter-change', (event) => vm.setAuthor(event.detail.value));
+    author.addEventListener('filter-change', (event) => {
+        vm.setAuthor(event.detail.value);
+        onAuthorChange?.(event.detail.value);
+    });
     sort.addEventListener('sort-change', (event) => {
         vm.setSort(event.detail.value);
         onSortChange?.(event.detail.value);

@@ -38,9 +38,11 @@ function normalizePrice(value) {
  * @param {Function} [options.listCategories] Fuente independiente de categorías.
  * @param {number} [options.limit] Tamaño de página por defecto.
  * @param {string} [options.sort] Orden inicial válido del catálogo.
+ * @param {string} [options.q] Texto inicial obtenido de la URL.
  * @param {string} [options.category] Categoría inicial obtenida de la URL.
  * @param {string|number} [options.minPrice] Precio mínimo inicial.
  * @param {string|number} [options.maxPrice] Precio máximo inicial.
+ * @param {string} [options.author] Autor inicial obtenido de la URL.
  * @returns {{state: Observable, load: Function, search: Function, setSort: Function,
  *   clearFilters: Function, goToPage: Function, retry: Function}}
  */
@@ -49,9 +51,11 @@ export function createCatalogVm({
   listCategories = productModel.listCategories,
   limit = 12,
   sort = SORT_OPTIONS.NEWEST,
+  q = '',
   category = '',
   minPrice = '',
   maxPrice = '',
+  author = '',
 } = {}) {
   const initialSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
     ? sort
@@ -66,9 +70,11 @@ export function createCatalogVm({
     meta: { page: 1, limit, total: 0, totalPages: 1 },
     filters: {
       ...EMPTY_FILTERS,
+      q: String(q ?? '').trim(),
       category: String(category ?? ''),
       minPrice: hasInvalidRange ? '' : normalizedMinPrice,
       maxPrice: hasInvalidRange ? '' : normalizedMaxPrice,
+      author: String(author ?? ''),
     },
     sort: initialSort,
     options: { categories: [], authors: [] },
@@ -310,7 +316,12 @@ export function createCatalogVm({
      * @param {number} page Página destino (base 1).
      * @returns {Promise<void>}
      */
-    goToPage: (page) => load(page),
+    goToPage: (page) => {
+      const nextPage = Number.isSafeInteger(Number(page)) && Number(page) > 0
+        ? Number(page)
+        : 1;
+      return load(nextPage);
+    },
     /**
      * Reintenta la carga de la página actual (botón "Reintentar").
      * @returns {Promise<void>}

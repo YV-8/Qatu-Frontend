@@ -31,47 +31,65 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
     const addToCart = createAddToCart({ cartViewModel, navigate });
 
     const catalogPage = ({ query } = {}) => {
+        const pageValue = String(query?.page ?? '');
+        const parsedPage = /^\d+$/.test(pageValue) ? Number(pageValue) : 1;
+        const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
         const requestedSort = query?.sort;
+        const q = query?.q?.trim() ?? '';
         const category = query?.categoryId ?? '';
         const minPrice = query?.minPrice ?? '';
         const maxPrice = query?.maxPrice ?? '';
         const sort = CATALOG_SORT_OPTIONS.some((option) => option.value === requestedSort)
             ? requestedSort
             : SORT_OPTIONS.NEWEST;
-        const url = new URL(window.location.href);
-        if (url.searchParams.get('sort') !== sort) {
-            url.searchParams.set('sort', sort);
-            const path = `${url.pathname}${url.search}${url.hash}`;
-            window.history.replaceState(window.history.state, '', path);
-        }
 
-        const viewModel = createCatalogVm({ sort, category, minPrice, maxPrice });
+        const updateCatalogUrl = (changes, { replace = false, resetPage = true } = {}) => {
+            const destination = new URL(window.location.href);
+            if (resetPage) destination.searchParams.set('page', '1');
+            for (const [name, value] of Object.entries(changes)) {
+                if (value !== '') destination.searchParams.set(name, String(value));
+                else destination.searchParams.delete(name);
+            }
+            const path = `${destination.pathname}${destination.search}${destination.hash}`;
+            const method = replace ? 'replaceState' : 'pushState';
+            window.history[method]({ path }, '', path);
+        };
+
+        const viewModel = createCatalogVm({
+            sort,
+            q,
+            category,
+            minPrice,
+            maxPrice,
+        });
+        const initialFilters = viewModel.state.value.filters;
+        updateCatalogUrl({
+            page,
+            sort,
+            q: initialFilters.q,
+            categoryId: initialFilters.category,
+            minPrice: initialFilters.minPrice,
+            maxPrice: initialFilters.maxPrice,
+            author: '',
+        }, { replace: true, resetPage: false });
+
         return mounter.mount((root) => {
             const dispose = renderCatalog(root, viewModel, {
                 onAddToCart: addToCart,
-                onSortChange: (nextSort) => {
-                    const destination = new URL(window.location.href);
-                    destination.searchParams.set('sort', nextSort);
-                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
-                    window.history.pushState({ path }, '', path);
-                },
-                onCategoryChange: (categoryId) => {
-                    const destination = new URL(window.location.href);
-                    if (categoryId) destination.searchParams.set('categoryId', categoryId);
-                    else destination.searchParams.delete('categoryId');
-                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
-                    window.history.pushState({ path }, '', path);
-                },
-                onPriceChange: ({ minPrice: nextMin, maxPrice: nextMax }) => {
-                    const destination = new URL(window.location.href);
-                    if (nextMin !== '') destination.searchParams.set('minPrice', nextMin);
-                    else destination.searchParams.delete('minPrice');
-                    if (nextMax !== '') destination.searchParams.set('maxPrice', nextMax);
-                    else destination.searchParams.delete('maxPrice');
-                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
-                    window.history.pushState({ path }, '', path);
-                },
+                onSearchChange: (nextQuery) => updateCatalogUrl({ q: nextQuery }),
+                onSortChange: (nextSort) => updateCatalogUrl({ sort: nextSort }),
+                onCategoryChange: (categoryId) => updateCatalogUrl({ categoryId }),
+                onPriceChange: ({ minPrice: nextMin, maxPrice: nextMax }) =>
+                    updateCatalogUrl({ minPrice: nextMin, maxPrice: nextMax }),
+                onPageChange: (nextPage) =>
+                    updateCatalogUrl({ page: nextPage }, { resetPage: false }),
                 onFiltersClear: () => {
+                    updateCatalogUrl({
+                        q: '',
+                        categoryId: '',
+                        minPrice: '',
+                        maxPrice: '',
+                    });
                     const destination = new URL(window.location.href);
                     destination.searchParams.set('sort', SORT_OPTIONS.NEWEST);
                     destination.searchParams.delete('categoryId');
@@ -81,27 +99,10 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                     window.history.pushState({ path }, '', path);
                 },
             });
-            viewModel.load(1);
-
-            // Sincronización con back/forward del navegador
-            const handlePopState = () => {
-                const url = new URL(window.location.href);
-                const urlSort = url.searchParams.get('sort');
-                const validSort = CATALOG_SORT_OPTIONS.some((option) => option.value === urlSort)
-                    ? urlSort
-                    : SORT_OPTIONS.NEWEST;
-                viewModel.setSort(validSort);
-                viewModel.setCategory(url.searchParams.get('categoryId') ?? '');
-                viewModel.setPriceRange({
-                    minPrice: url.searchParams.get('minPrice') ?? '',
-                    maxPrice: url.searchParams.get('maxPrice') ?? '',
-                });
-            };
-            window.addEventListener('popstate', handlePopState);
+            viewModel.load(page);
 
             return () => {
                 dispose();
-                window.removeEventListener('popstate', handlePopState);
             };
         });
     };
