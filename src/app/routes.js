@@ -90,6 +90,13 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                         minPrice: '',
                         maxPrice: '',
                     });
+                    const destination = new URL(window.location.href);
+                    destination.searchParams.set('sort', SORT_OPTIONS.NEWEST);
+                    destination.searchParams.delete('categoryId');
+                    destination.searchParams.delete('minPrice');
+                    destination.searchParams.delete('maxPrice');
+                    const path = `${destination.pathname}${destination.search}${destination.hash}`;
+                    window.history.pushState({ path }, '', path);
                 },
             });
             viewModel.load(page);

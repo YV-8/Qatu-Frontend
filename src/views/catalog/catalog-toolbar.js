@@ -3,6 +3,7 @@ import '../../components/search-box/search-box.js';
 import '../../components/sort-select/sort-select.js';
 import '../../components/category-filter/category-filter.js';
 import '../../components/price-filter/price-filter.js';
+import { SORT_OPTIONS } from '../../models/product-sort-options.js';
 
 export function createCatalogToolbar(
     vm,
@@ -76,7 +77,8 @@ export function createCatalogToolbar(
         category.value = filters.category;
         price.value = { minPrice: filters.minPrice, maxPrice: filters.maxPrice };
         sort.value = currentSort;
-        clearFilters.disabled = !Object.values(filters).some(Boolean);
+        clearFilters.disabled =
+            !Object.values(filters).some(Boolean) && currentSort === SORT_OPTIONS.NEWEST;
     };
     syncState(vm.state.value);
     const unsubscribe = vm.state.subscribe(syncState);
