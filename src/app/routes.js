@@ -73,6 +73,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                 },
                 onFiltersClear: () => {
                     const destination = new URL(window.location.href);
+                    destination.searchParams.set('sort', SORT_OPTIONS.NEWEST);
                     destination.searchParams.delete('categoryId');
                     destination.searchParams.delete('minPrice');
                     destination.searchParams.delete('maxPrice');

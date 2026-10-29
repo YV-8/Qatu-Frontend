@@ -300,6 +300,7 @@ export function createCatalogVm({
         ...state.value,
         status: CATALOG_STATUS.LOADING,
         filters: { ...EMPTY_FILTERS },
+        sort: SORT_OPTIONS.NEWEST,
         error: null,
       });
       return load(1);
