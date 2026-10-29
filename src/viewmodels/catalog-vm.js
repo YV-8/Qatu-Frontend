@@ -15,7 +15,6 @@ export const CATALOG_STATUS = Object.freeze({
 const EMPTY_FILTERS = Object.freeze({
   q: '',
   category: '',
-  author: '',
   minPrice: '',
   maxPrice: '',
 });
@@ -42,7 +41,6 @@ function normalizePrice(value) {
  * @param {string} [options.category] Categoría inicial obtenida de la URL.
  * @param {string|number} [options.minPrice] Precio mínimo inicial.
  * @param {string|number} [options.maxPrice] Precio máximo inicial.
- * @param {string} [options.author] Autor inicial obtenido de la URL.
  * @returns {{state: Observable, load: Function, search: Function, setSort: Function,
  *   clearFilters: Function, goToPage: Function, retry: Function}}
  */
@@ -55,7 +53,6 @@ export function createCatalogVm({
   category = '',
   minPrice = '',
   maxPrice = '',
-  author = '',
 } = {}) {
   const initialSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
     ? sort
@@ -74,10 +71,9 @@ export function createCatalogVm({
       category: String(category ?? ''),
       minPrice: hasInvalidRange ? '' : normalizedMinPrice,
       maxPrice: hasInvalidRange ? '' : normalizedMaxPrice,
-      author: String(author ?? ''),
     },
     sort: initialSort,
-    options: { categories: [], authors: [] },
+    options: { categories: [] },
     error: 'Failed to fetch',
   });
 
@@ -115,7 +111,6 @@ export function createCatalogVm({
 
   function mergeOptions(current, products) {
     const categories = new Map(current.categories.map((option) => [option.value, option]));
-    const authors = new Map(current.authors.map((option) => [option.value, option]));
 
     for (const product of products) {
       const productCategories = Array.isArray(product.category)
@@ -125,16 +120,14 @@ export function createCatalogVm({
         const category = toOption(rawCategory);
         if (category) categories.set(category.value, category);
       }
-      const author = toOption(product.author ?? product.seller);
-      if (author) authors.set(author.value, author);
     }
 
-    if (categories.size === current.categories.length && authors.size === current.authors.length) {
+    if (categories.size === current.categories.length) {
       return current;
     }
 
     const sorted = (map) => [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
-    return { categories: sorted(categories), authors: sorted(authors) };
+    return { categories: sorted(categories) };
   }
 
   function getCategoryOptions() {
@@ -153,7 +146,7 @@ export function createCatalogVm({
    */
   async function load(page = 1) {
     const requestId = ++latestRequest;
-    const { q, category, author, minPrice, maxPrice } = state.value.filters;
+    const { q, category, minPrice, maxPrice } = state.value.filters;
     const { sort } = state.value;
     state.set({
       ...state.value,
@@ -187,12 +180,6 @@ export function createCatalogVm({
             const option = toOption(item);
             return option?.value === category;
           });
-        });
-      }
-      if (author) {
-        products = products.filter((product) => {
-          const option = toOption(product.author ?? product.seller);
-          return option?.value === author;
         });
       }
       if (minPrice !== '') {
@@ -280,7 +267,6 @@ export function createCatalogVm({
     search,
     setSearch: search,
     setCategory: (category) => updateFilter('category', category),
-    setAuthor: (author) => updateFilter('author', author),
     setPriceRange,
     setSort: (sort) => {
       const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)

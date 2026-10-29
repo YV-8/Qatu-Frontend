@@ -25,7 +25,6 @@ export function renderCatalog(
     onSortChange,
     onCategoryChange,
     onPriceChange,
-    onAuthorChange,
     onPageChange,
     onFiltersClear,
   } = {},
@@ -50,7 +49,6 @@ export function renderCatalog(
     onSortChange,
     onCategoryChange,
     onPriceChange,
-    onAuthorChange,
     onFiltersClear,
   });
   toolbarSlot.replaceChildren(toolbar.element);

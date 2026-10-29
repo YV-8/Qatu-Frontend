@@ -1,6 +1,5 @@
 import './catalog-toolbar.css';
 import '../../components/search-box/search-box.js';
-import '../../components/filter-select/fiter-select.js';
 import '../../components/sort-select/sort-select.js';
 import '../../components/category-filter/category-filter.js';
 import '../../components/price-filter/price-filter.js';
@@ -12,7 +11,6 @@ export function createCatalogToolbar(
         onSortChange,
         onCategoryChange,
         onPriceChange,
-        onAuthorChange,
         onFiltersClear,
     } = {},
 ) {
@@ -28,22 +26,18 @@ export function createCatalogToolbar(
 
     const price = document.createElement('qatu-price-filter');
 
-    const author = document.createElement('qatu-filter-select');
-    author.setAttribute('label', 'Author');
-
     const clearFilters = document.createElement('button');
     clearFilters.type = 'button';
     clearFilters.className = 'catalog-toolbar__clear';
     clearFilters.textContent = 'Clear filters';
 
-    element.append(search, sort, category, price, author, clearFilters);
+    element.append(search, sort, category, price, clearFilters);
 
     const clearControls = () => {
         search.value = '';
         category.value = '';
         category.clearSearch();
         price.clear();
-        author.value = '';
     };
 
     const clearAll = () => {
@@ -65,10 +59,6 @@ export function createCatalogToolbar(
         vm.setPriceRange(event.detail);
         onPriceChange?.(event.detail);
     });
-    author.addEventListener('filter-change', (event) => {
-        vm.setAuthor(event.detail.value);
-        onAuthorChange?.(event.detail.value);
-    });
     sort.addEventListener('sort-change', (event) => {
         vm.setSort(event.detail.value);
         onSortChange?.(event.detail.value);
@@ -81,12 +71,10 @@ export function createCatalogToolbar(
         if (options !== lastOptions) {
             lastOptions = options;
             category.options = options.categories;
-            author.options = options.authors;
         }
         search.value = filters.q;
         category.value = filters.category;
         price.value = { minPrice: filters.minPrice, maxPrice: filters.maxPrice };
-        author.value = filters.author;
         sort.value = currentSort;
         clearFilters.disabled = !Object.values(filters).some(Boolean);
     };

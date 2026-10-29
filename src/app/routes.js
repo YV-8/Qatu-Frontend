@@ -39,7 +39,6 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         const category = query?.categoryId ?? '';
         const minPrice = query?.minPrice ?? '';
         const maxPrice = query?.maxPrice ?? '';
-        const author = query?.author ?? '';
         const sort = CATALOG_SORT_OPTIONS.some((option) => option.value === requestedSort)
             ? requestedSort
             : SORT_OPTIONS.NEWEST;
@@ -62,7 +61,6 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             category,
             minPrice,
             maxPrice,
-            author,
         });
         const initialFilters = viewModel.state.value.filters;
         updateCatalogUrl({
@@ -72,7 +70,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             categoryId: initialFilters.category,
             minPrice: initialFilters.minPrice,
             maxPrice: initialFilters.maxPrice,
-            author: initialFilters.author,
+            author: '',
         }, { replace: true, resetPage: false });
 
         return mounter.mount((root) => {
@@ -83,7 +81,6 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                 onCategoryChange: (categoryId) => updateCatalogUrl({ categoryId }),
                 onPriceChange: ({ minPrice: nextMin, maxPrice: nextMax }) =>
                     updateCatalogUrl({ minPrice: nextMin, maxPrice: nextMax }),
-                onAuthorChange: (nextAuthor) => updateCatalogUrl({ author: nextAuthor }),
                 onPageChange: (nextPage) =>
                     updateCatalogUrl({ page: nextPage }, { resetPage: false }),
                 onFiltersClear: () => {
@@ -92,7 +89,6 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                         categoryId: '',
                         minPrice: '',
                         maxPrice: '',
-                        author: '',
                     });
                 },
             });
