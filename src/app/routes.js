@@ -10,6 +10,7 @@ import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmatio
 import '../views/purchase-confirmation/purchase-confirmation-view.js';
 import { createAddToCart } from './cart-actions.js';
 import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
+import { readSearchFromUrl } from '../utils/url-query.js';
 
 /** conserve the cart page future local store */
 function createCartPage(cartViewModel) {
@@ -35,7 +36,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         const parsedPage = /^\d+$/.test(pageValue) ? Number(pageValue) : 1;
         const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
         const requestedSort = query?.sort;
-        const q = query?.q?.trim() ?? '';
+        const q = (query?.q ?? readSearchFromUrl()).trim();
         const category = query?.categoryId ?? '';
         const minPrice = query?.minPrice ?? '';
         const maxPrice = query?.maxPrice ?? '';
@@ -72,7 +73,6 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             maxPrice: initialFilters.maxPrice,
             author: '',
         }, { replace: true, resetPage: false });
-
         return mounter.mount((root) => {
             const dispose = renderCatalog(root, viewModel, {
                 onAddToCart: addToCart,

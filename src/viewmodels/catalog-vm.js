@@ -1,6 +1,7 @@
 import { Observable } from '../core/observable.js';
 import { productModel } from '../models/product-model.js';
 import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
+import { validateSearch, isSearchRejected } from '../utils/search-query.js';
 
 /**
  * Estados posibles del catálogo (AC: loading, error y empty).
@@ -27,10 +28,7 @@ function normalizePrice(value) {
 }
 
 /**
- * Crea el ViewModel del catálogo de productos (FE-US-12).
- *
- * Encapsula el estado de la pantalla y la lógica de paginación; no conoce
- * el DOM. La vista se suscribe a `state` y re-renderiza ante cada cambio.
+ * Crea el ViewModel del catálogo de productos (FE-US-12 y FE-US-15).
  *
  * @param {Object} [options] Opciones inyectables (para tests/demo).
  * @param {Function} [options.listProducts] Implementación de listado
@@ -39,12 +37,13 @@ function normalizePrice(value) {
  * @param {number} [options.limit] Tamaño de página por defecto.
  * @param {string} [options.sort] Orden inicial válido del catálogo.
  * @param {string} [options.q] Texto inicial obtenido de la URL.
+ * @param {string} [options.initialSearch] Alias de q.
  * @param {string} [options.category] Categoría inicial obtenida de la URL.
  * @param {string|number} [options.minPrice] Precio mínimo inicial.
  * @param {string|number} [options.maxPrice] Precio máximo inicial.
  * @param {string} [options.author] Autor inicial obtenido de la URL.
- * @returns {{state: Observable, load: Function, search: Function, setSort: Function,
- *   clearFilters: Function, goToPage: Function, retry: Function}}
+ * @returns {{state: Observable, load: Function, search: Function, setSearch: Function,
+ *   setSort: Function, clearFilters: Function, goToPage: Function, retry: Function}}
  */
 export function createCatalogVm({
   listProducts = productModel.list,
@@ -52,6 +51,7 @@ export function createCatalogVm({
   limit = 12,
   sort = SORT_OPTIONS.NEWEST,
   q = '',
+  initialSearch = '',
   category = '',
   minPrice = '',
   maxPrice = '',
@@ -64,13 +64,18 @@ export function createCatalogVm({
   const normalizedMaxPrice = normalizePrice(maxPrice);
   const hasInvalidRange = normalizedMinPrice !== '' && normalizedMaxPrice !== ''
     && Number(normalizedMinPrice) > Number(normalizedMaxPrice);
+
+  const rawSearch = q || initialSearch || '';
+  const initialValidation = validateSearch(rawSearch);
+  const startSearch = isSearchRejected(initialValidation) ? '' : initialValidation.query;
+
   const state = new Observable({
-    status: CATALOG_STATUS.ERROR,
+    status: CATALOG_STATUS.LOADING,
     products: [],
     meta: { page: 1, limit, total: 0, totalPages: 1 },
     filters: {
       ...EMPTY_FILTERS,
-      q: String(q ?? '').trim(),
+      q: startSearch,
       category: String(category ?? ''),
       minPrice: hasInvalidRange ? '' : normalizedMinPrice,
       maxPrice: hasInvalidRange ? '' : normalizedMaxPrice,
@@ -78,7 +83,7 @@ export function createCatalogVm({
     },
     sort: initialSort,
     options: { categories: [], authors: [] },
-    error: 'Failed to fetch',
+    error: null,
   });
 
   // Correlación de peticiones: evita que una respuesta vieja pise a la nueva.
@@ -121,6 +126,7 @@ export function createCatalogVm({
       const productCategories = Array.isArray(product.category)
         ? product.category
         : [product.category];
+
       for (const rawCategory of productCategories) {
         const category = toOption(rawCategory);
         if (category) categories.set(category.value, category);
@@ -144,10 +150,8 @@ export function createCatalogVm({
       .catch(() => []);
     return categoryOptionsPromise;
   }
+
   /**
-   * Carga una página del catálogo, dejando el estado en loading mientras
-   * espera y en ready/empty/error según el resultado.
-   *
    * @param {number} [page] Página a cargar (base 1).
    * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
    */
@@ -168,7 +172,6 @@ export function createCatalogVm({
       ]);
       if (requestId !== latestRequest) return; // respuesta obsoleta
       const data = Array.isArray(response?.data) ? response.data : [];
-      // Filtrado local para datos mockeados (cuando el backend no implementa filtros)
       let products = data;
       if (q) {
         const query = q.toLowerCase();
@@ -224,23 +227,24 @@ export function createCatalogVm({
         ...state.value,
         status: CATALOG_STATUS.ERROR,
         products: [],
-        error: error?.message || 'Error desconocido',
+        error: error?.message || 'Error al cargar productos',
       });
     }
   }
 
   /**
-   * Aplica un término de búsqueda y recarga desde la página 1.
+   * Aplica un término de búsqueda (FE-US-15) y recarga desde la página 1.
    *
-   * @param {string} query Texto a buscar (queda como filtro activo).
-   * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
+   * @param {string} query Texto a buscar.
+   * @returns {Promise<void>}
    */
   function search(query) {
-    const q = typeof query === 'string' ? query.trim() : '';
+    const result = validateSearch(query);
+    if (isSearchRejected(result)) return Promise.resolve();
     state.set({
       ...state.value,
       status: CATALOG_STATUS.LOADING,
-      filters: { ...state.value.filters, q },
+      filters: { ...state.value.filters, q: result.query },
       error: null,
     });
     return load(1);
@@ -279,12 +283,13 @@ export function createCatalogVm({
     load,
     search,
     setSearch: search,
-    setCategory: (category) => updateFilter('category', category),
-    setAuthor: (author) => updateFilter('author', author),
+    setFilter: (name, value) => updateFilter(name, value),
+    setCategory: (cat) => updateFilter('category', cat),
+    setAuthor: (auth) => updateFilter('author', auth),
     setPriceRange,
-    setSort: (sort) => {
-      const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sort)
-        ? sort
+    setSort: (sortOption) => {
+      const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sortOption)
+        ? sortOption
         : SORT_OPTIONS.NEWEST;
 
       state.set({
@@ -298,8 +303,6 @@ export function createCatalogVm({
     /**
      * Limpia todos los filtros activos y recarga el catálogo (AC:
      * botón "Limpiar filtros" del estado sin resultados).
-     *
-     * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
      */
     clearFilters: () => {
       state.set({
@@ -314,7 +317,6 @@ export function createCatalogVm({
     /**
      * Navega a una página del catálogo.
      * @param {number} page Página destino (base 1).
-     * @returns {Promise<void>}
      */
     goToPage: (page) => {
       const nextPage = Number.isSafeInteger(Number(page)) && Number(page) > 0
@@ -324,7 +326,6 @@ export function createCatalogVm({
     },
     /**
      * Reintenta la carga de la página actual (botón "Reintentar").
-     * @returns {Promise<void>}
      */
     retry: () => load(state.value.meta.page || 1),
   };

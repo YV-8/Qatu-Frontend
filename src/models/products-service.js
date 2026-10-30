@@ -3,47 +3,118 @@ import { SORT_OPTIONS } from './product-sort-options.js';
 
 export { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from './product-sort-options.js';
 
+const API_PREFIX = '/api/v1';
+
+// Imagen de respaldo cuando el producto no trae foto.
+const FALLBACK_PHOTO =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420">' +
+      '<rect width="100%" height="100%" fill="#eceff3"/></svg>',
+  );
+
+/**
+ * Convierte la lista de categorías del backend a la forma que usa la UI:
+ * una sola categoría -> objeto, varias -> arreglo, ninguna -> null
+ * (son las mismas formas que ya tenían los datos demo).
+ *
+ * @param {{categoryId: number, name: string}[]} [list] Categorías del backend.
+ * @returns {{id: string, name: string}|{id: string, name: string}[]|null}
+ */
+function toCategories(list = []) {
+  const categories = list.map((item) => ({ id: String(item.categoryId), name: item.name }));
+  if (categories.length === 0) return null;
+  return categories.length === 1 ? categories[0] : categories;
+}
+
+/**
+ * Convierte un ítem del listado del backend al producto que usa la UI.
+ * Backend: { productId, name, description, price, stockQuantity,
+ *            mainImageUrl, tags[{categoryId, name}], averageRating, ratingCount }
+ */
+function toProduct(item) {
+  return {
+    id: String(item.productId),
+    name: item.name,
+    description: item.description,
+    price: item.price,
+    stock: item.stockQuantity,
+    photo: item.mainImageUrl ?? FALLBACK_PHOTO,
+    categoryId: item.tags?.[0] ? String(item.tags[0].categoryId) : null,
+    category: toCategories(item.tags),
+    rating: item.averageRating,
+    ratingCount: item.ratingCount,
+  };
+}
+
+/**
+ * Convierte el detalle del backend (ProductDetailsDto) al producto de la UI.
+ * Supuesto a verificar en la pantalla de detalle: `seller` como { id, name }.
+ */
+function toProductDetail(item) {
+  const images = (item.images ?? []).map((image) => image.url);
+  return {
+    id: String(item.productId),
+    name: item.name,
+    description: item.description,
+    price: item.price,
+    stock: item.stockQuantity,
+    photo: images[0] ?? FALLBACK_PHOTO,
+    images: images.length ? images : [FALLBACK_PHOTO],
+    categoryId: item.categories?.[0] ? String(item.categories[0].categoryId) : null,
+    category: toCategories(item.categories),
+    seller: item.seller ? { id: item.seller.sellerId, name: item.seller.displayName } : null,
+    rating: item.averageRating,
+    ratingCount: item.ratingCount,
+    additionalInfo: item.additionalInfo ?? {},
+  };
+}
+
 /**
  * Servicio de productos: capa de datos del catálogo.
  *
- * Concentra el contrato del backend (GET /products) para que si la API
+ * Concentra el contrato del backend (GET /api/v1/products) para que si la API
  * cambia, el cambio ocurra en un solo archivo. Devuelve la estructura
- * paginada del contrato: { data: Product[], meta: { page, limit, total } }.
+ * paginada que usa la UI: { data: Product[], meta: { page, limit, total } }.
  */
 export const productsService = {
   /**
    * Lista productos paginados del catálogo general.
    *
    * @param {Object} [options] Opciones de listado.
-   * @param {string} [options.category] Filtro por id o slug de categoría.
-   * @param {string} [options.q] Búsqueda por nombre o descripción.
-   * @param {string} [options.sort] Orden (ver SORT_OPTIONS).
+   * @param {string} [options.category] Id numérico de la categoría.
+   * @param {string} [options.q] Búsqueda por nombre o descripción (2 a 100 caracteres).
    * @param {number} [options.page] Página a obtener (base 1).
    * @param {number} [options.limit] Tamaño de página.
    * @returns {Promise<{data: Object[], meta: {page: number, limit: number, total: number}}>}
    *   Productos de la página y metadatos de paginación.
    * @throws {Error} `HTTP <status>` cuando el backend responde con error.
    */
-  list({ category = '', q = '', sort = SORT_OPTIONS.NEWEST, page = 1, limit = 12 } = {}) {
+  async list({ category = '', q = '', page = 1, limit = 12 } = {}) {
     const params = new URLSearchParams();
-    if (category) params.set('category', category);
+    if (category) params.set('categoryId', category);
     if (q) params.set('q', q);
-    params.set('sort', sort);
     params.set('page', String(page));
-    params.set('limit', String(limit));
-    return http.get(`/products?${params}`);
+    params.set('pageSize', String(limit));
+
+    const body = await http.get(`${API_PREFIX}/products?${params}`);
+
+    return {
+      data: (body.items ?? []).map(toProduct),
+      meta: { page: body.page, limit: body.pageSize, total: body.totalCount },
+    };
   },
 
   /**
    * Obtiene el detalle de un producto por su id (FE-US-13).
    *
-   * @param {string} productId Identificador del producto (ej. "prd_01").
-   * @returns {Promise<Object>} Producto completo del contrato
-   *   { id, name, description, price, stock?, photo?, category, seller }.
+   * @param {string} productId Identificador numérico del producto (ej. "3").
+   * @returns {Promise<Object>} Producto completo adaptado a la UI.
    * @throws {Error} `HTTP 404` cuando el producto no existe.
    * @throws {Error} `HTTP <status>` para otros fallos del backend.
    */
-  getById(productId) {
-    return http.get(`/products/${encodeURIComponent(productId)}`);
+  async getById(productId) {
+    const body = await http.get(`${API_PREFIX}/products/${encodeURIComponent(productId)}`);
+    return toProductDetail(body);
   },
 };

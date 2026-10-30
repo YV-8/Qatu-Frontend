@@ -35,3 +35,20 @@ input::placeholder {
 input:focus {
   border-color: var(--color-focus-ring);
 }
+
+.hint {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-danger, #b3261e);
+}
+
+.hint[hidden] {
+  display: none;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--color-danger, #b3261e);
+}

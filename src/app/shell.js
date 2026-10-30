@@ -36,3 +36,9 @@ export function createShell(app, { badges = {} } = {}) {
 
     return { outlet };
 }
+// document.addEventListener('search-change', (event) => {
+//   const { value } = event.detail;                       // already validated
+//   const onCatalog = ['/', '/products'].includes(window.location.pathname);
+//   if (onCatalog || !value) return;
+//   navigate(`/?q=${encodeURIComponent(value)}`);
+// });

@@ -1,5 +1,6 @@
 import searchBoxCss from './search-box.css?inline';
 import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { validateSearch, isSearchRejected, SEARCH_MAX_LENGTH } from '../../utils/search-query.js';
 
 const searchBoxStyleSheet = new CSSStyleSheet();
 searchBoxStyleSheet.replaceSync(searchBoxCss);
@@ -13,17 +14,36 @@ const ICON_SEARCH = `
     <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
   </svg>`;
 
-// Fixed template (no user data inside), so innerHTML is safe here
 const TEMPLATE = `
   <div class="search">
     <span class="icon">${ICON_SEARCH}</span>
-    <input type="search" autocomplete="off" aria-label="Search products" />
+    <input type="search" autocomplete="off" maxlength="${SEARCH_MAX_LENGTH}"
+           aria-label="Search products" aria-describedby="hint" />
+    <p class="hint" id="hint" role="status" hidden></p>
   </div>`;
 
+/**
+ * <qatu-search-box>: text search input.
+ *
+ * Behavior:
+ *  - Live search: emits after the user stops typing for DEBOUNCE_MS.
+ *  - Enter emits immediately.
+ *  - Validates the text (min 2, max 100 chars). When invalid it shows a hint
+ *    and emits nothing, so the current results stay on screen.
+ *  - An empty text is valid and means "clear the search".
+ *
+ * Event: `search-change` (bubbles + composed, so it crosses shadow DOM).
+ *   event.detail.value -> the trimmed, validated text ('' to clear).
+ *
+ * WHERE IT GOES (see the documented block in the navbar and catalog view):
+ *   - The element lives in the header (navbar).
+ *   - Whoever owns the results listens to `search-change` (catalog view).
+ */
 class QatuSearchBox extends HTMLElement {
     static observedAttributes = ['placeholder'];
 
     #input;
+    #hint;
     #timer;
 
     constructor() {
@@ -33,6 +53,7 @@ class QatuSearchBox extends HTMLElement {
         this.shadowRoot.innerHTML = TEMPLATE;
 
         this.#input = this.shadowRoot.querySelector('input');
+        this.#hint = this.shadowRoot.querySelector('.hint');
         this.#input.placeholder = DEFAULT_PLACEHOLDER;
 
         this.#input.addEventListener('input', () => this.#scheduleEmit());
@@ -60,6 +81,7 @@ class QatuSearchBox extends HTMLElement {
 
     set value(text) {
         this.#input.value = text ?? '';
+        this.#hideHint();
     }
 
     #scheduleEmit() {
@@ -68,13 +90,33 @@ class QatuSearchBox extends HTMLElement {
     }
 
     #emit() {
+        const result = validateSearch(this.#input.value);
+
+        if (isSearchRejected(result)) {
+            this.#showHint(result.message);
+            return;
+        }
+
+        this.#hideHint();
         this.dispatchEvent(
             new CustomEvent('search-change', {
-                detail: { value: this.#input.value.trim() },
+                detail: { value: result.query },
                 bubbles: true,
                 composed: true,
             }),
         );
+    }
+
+    #showHint(message) {
+        this.#hint.textContent = message;
+        this.#hint.hidden = false;
+        this.#input.setAttribute('aria-invalid', 'true');
+    }
+
+    #hideHint() {
+        this.#hint.textContent = '';
+        this.#hint.hidden = true;
+        this.#input.removeAttribute('aria-invalid');
     }
 }
 
