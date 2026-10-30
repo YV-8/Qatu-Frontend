@@ -4,17 +4,21 @@
 }
 
 .search {
+  display: block;
+}
+
+.field {
   position: relative;
-  display: flex;
-  align-items: center;
 }
 
 .icon {
   position: absolute;
-  left: var(--space-3);
+  top: 50%;
+  left: var(--space-4);
   display: inline-flex;
   color: var(--color-text-subtle);
   pointer-events: none;
+  transform: translateY(-50%);
 }
 
 input {
@@ -37,11 +41,9 @@ input:focus {
 }
 
 .hint {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  left: 0;
-  margin: 0;
-  font-size: var(--text-xs, 0.75rem);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.4;
   color: var(--color-danger, #b3261e);
 }
 

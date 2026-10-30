@@ -1,0 +1,16 @@
+.related {
+  margin-top: var(--space-8, 3rem);
+  padding-top: var(--space-6, 2rem);
+  border-top: 1px solid var(--color-border, #e5e7eb);
+}
+
+.related__title {
+  margin: 0 0 var(--space-4, 1rem);
+  font-size: var(--text-xl, 1.25rem);
+}
+
+.related__grid {
+  display: grid;
+  gap: var(--space-4, 1rem);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}

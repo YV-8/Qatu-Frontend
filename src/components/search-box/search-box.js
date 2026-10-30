@@ -1,6 +1,6 @@
 import searchBoxCss from './search-box.css?inline';
 import { shadowBaseSheet } from '../../styles/shadow-base.js';
-import { validateSearch, isSearchRejected, SEARCH_MAX_LENGTH } from '../../utils/search-query.js';
+import { validateSearch, isSearchRejected, SEARCH_MAX_LENGTH, } from '../../utils/search-query.js';
 
 const searchBoxStyleSheet = new CSSStyleSheet();
 searchBoxStyleSheet.replaceSync(searchBoxCss);
@@ -16,9 +16,11 @@ const ICON_SEARCH = `
 
 const TEMPLATE = `
   <div class="search">
-    <span class="icon">${ICON_SEARCH}</span>
-    <input type="search" autocomplete="off" maxlength="${SEARCH_MAX_LENGTH}"
-           aria-label="Search products" aria-describedby="hint" />
+        <div class="field">
+            <span class="icon">${ICON_SEARCH}</span>
+            <input type="search" autocomplete="off" maxlength="${SEARCH_MAX_LENGTH}"
+                         aria-label="Search products" aria-describedby="hint" />
+        </div>
     <p class="hint" id="hint" role="status" hidden></p>
   </div>`;
 
