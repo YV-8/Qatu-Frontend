@@ -36,8 +36,7 @@ function normalizePrice(value) {
  * @param {Function} [options.listCategories] Fuente independiente de categorías.
  * @param {number} [options.limit] Tamaño de página por defecto.
  * @param {string} [options.sort] Orden inicial válido del catálogo.
- * @param {string} [options.q] Texto inicial obtenido de la URL.
- * @param {string} [options.initialSearch] Alias de q.
+ * @param {string} [options.q] Texto inicial obtenido de la URL (se valida: 2 a 100 caracteres).
  * @param {string} [options.category] Categoría inicial obtenida de la URL.
  * @param {string|number} [options.minPrice] Precio mínimo inicial.
  * @param {string|number} [options.maxPrice] Precio máximo inicial.
@@ -51,7 +50,6 @@ export function createCatalogVm({
   limit = 12,
   sort = SORT_OPTIONS.NEWEST,
   q = '',
-  initialSearch = '',
   category = '',
   minPrice = '',
   maxPrice = '',
@@ -65,9 +63,9 @@ export function createCatalogVm({
   const hasInvalidRange = normalizedMinPrice !== '' && normalizedMaxPrice !== ''
     && Number(normalizedMinPrice) > Number(normalizedMaxPrice);
 
-  const rawSearch = q || initialSearch || '';
-  const initialValidation = validateSearch(rawSearch);
-  const startSearch = isSearchRejected(initialValidation) ? '' : initialValidation.query;
+  // Un texto inicial inválido (p. ej. ?q=a escrito a mano en la URL) se descarta.
+  const initialSearch = validateSearch(q);
+  const startQuery = isSearchRejected(initialSearch) ? '' : initialSearch.query;
 
   const state = new Observable({
     status: CATALOG_STATUS.LOADING,
@@ -75,7 +73,7 @@ export function createCatalogVm({
     meta: { page: 1, limit, total: 0, totalPages: 1 },
     filters: {
       ...EMPTY_FILTERS,
-      q: startSearch,
+      q: startQuery,
       category: String(category ?? ''),
       minPrice: hasInvalidRange ? '' : normalizedMinPrice,
       maxPrice: hasInvalidRange ? '' : normalizedMaxPrice,
@@ -126,13 +124,12 @@ export function createCatalogVm({
       const productCategories = Array.isArray(product.category)
         ? product.category
         : [product.category];
-
       for (const rawCategory of productCategories) {
-        const category = toOption(rawCategory);
-        if (category) categories.set(category.value, category);
+        const option = toOption(rawCategory);
+        if (option) categories.set(option.value, option);
       }
-      const author = toOption(product.author ?? product.seller);
-      if (author) authors.set(author.value, author);
+      const authorOption = toOption(product.author ?? product.seller);
+      if (authorOption) authors.set(authorOption.value, authorOption);
     }
 
     if (categories.size === current.categories.length && authors.size === current.authors.length) {
@@ -152,13 +149,17 @@ export function createCatalogVm({
   }
 
   /**
+   * Carga una página del catálogo, dejando el estado en loading mientras
+   * espera y en ready/empty/error según el resultado.
+   *
    * @param {number} [page] Página a cargar (base 1).
    * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
    */
   async function load(page = 1) {
     const requestId = ++latestRequest;
-    const { q, category, author, minPrice, maxPrice } = state.value.filters;
-    const { sort } = state.value;
+    const { q: query, category: categoryId, author: authorId, minPrice: min, maxPrice: max } =
+      state.value.filters;
+    const { sort: currentSort } = state.value;
     state.set({
       ...state.value,
       status: CATALOG_STATUS.LOADING,
@@ -167,43 +168,41 @@ export function createCatalogVm({
     });
     try {
       const [response, availableCategories] = await Promise.all([
-        listProducts({ page, limit, q, category, minPrice, maxPrice, sort }),
+        listProducts({
+          page,
+          limit,
+          q: query,
+          category: categoryId,
+          minPrice: min,
+          maxPrice: max,
+          sort: currentSort,
+        }),
         getCategoryOptions(),
       ]);
       if (requestId !== latestRequest) return; // respuesta obsoleta
-      const data = Array.isArray(response?.data) ? response.data : [];
-      let products = data;
-      if (q) {
-        const query = q.toLowerCase();
-        products = products.filter(
-          (p) =>
-            p.name?.toLowerCase().includes(query) ||
-            p.description?.toLowerCase().includes(query)
-        );
-      }
-      if (category) {
-        products = products.filter((product) => {
-          const productCategories = Array.isArray(product.category)
-            ? product.category
-            : [product.category];
-          return productCategories.some((item) => {
-            const option = toOption(item);
-            return option?.value === category;
-          });
-        });
-      }
-      if (author) {
+
+      let products = Array.isArray(response?.data) ? response.data : [];
+
+      // `q` y `category` YA los filtra el backend (búsqueda full-text sin acentos
+      // y categoryId). No se vuelven a filtrar aquí: un filtro local por texto
+      // descartaría resultados válidos (p. ej. "cafe" contra "Café").
+      //
+      // Lo siguiente todavía no existe en el backend, así que se aplica localmente.
+      // OJO: solo afecta a la página cargada; los totales y la paginación no lo
+      // reflejan hasta que el backend soporte autor y rango de precios.
+      if (authorId) {
         products = products.filter((product) => {
           const option = toOption(product.author ?? product.seller);
-          return option?.value === author;
+          return option?.value === authorId;
         });
       }
-      if (minPrice !== '') {
-        products = products.filter((product) => Number(product.price) >= Number(minPrice));
+      if (min !== '') {
+        products = products.filter((product) => Number(product.price) >= Number(min));
       }
-      if (maxPrice !== '') {
-        products = products.filter((product) => Number(product.price) <= Number(maxPrice));
+      if (max !== '') {
+        products = products.filter((product) => Number(product.price) <= Number(max));
       }
+
       // AC: "sin resultados" de una búsqueda ≠ catálogo vacío.
       const emptyStatus = hasActiveFilters(state.value.filters)
         ? CATALOG_STATUS.EMPTY_SEARCH
@@ -227,20 +226,25 @@ export function createCatalogVm({
         ...state.value,
         status: CATALOG_STATUS.ERROR,
         products: [],
-        error: error?.message || 'Error al cargar productos',
+        error: error?.message || 'Error desconocido',
       });
     }
   }
 
   /**
-   * Aplica un término de búsqueda (FE-US-15) y recarga desde la página 1.
+   * Aplica un término de búsqueda y recarga desde la página 1 (FE-US-15).
+   * - Texto inválido (muy corto o muy largo): se ignora, los resultados no cambian.
+   * - Texto vacío: limpia la búsqueda y vuelve al catálogo.
+   * - Mismo texto que el actual: no repite la petición.
    *
-   * @param {string} query Texto a buscar.
-   * @returns {Promise<void>}
+   * @param {string} query Texto a buscar (queda como filtro activo).
+   * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
    */
   function search(query) {
     const result = validateSearch(query);
     if (isSearchRejected(result)) return Promise.resolve();
+    if (result.query === state.value.filters.q) return Promise.resolve();
+
     state.set({
       ...state.value,
       status: CATALOG_STATUS.LOADING,
@@ -283,13 +287,12 @@ export function createCatalogVm({
     load,
     search,
     setSearch: search,
-    setFilter: (name, value) => updateFilter(name, value),
-    setCategory: (cat) => updateFilter('category', cat),
-    setAuthor: (auth) => updateFilter('author', auth),
+    setCategory: (categoryId) => updateFilter('category', categoryId),
+    setAuthor: (authorId) => updateFilter('author', authorId),
     setPriceRange,
-    setSort: (sortOption) => {
-      const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === sortOption)
-        ? sortOption
+    setSort: (nextSortValue) => {
+      const nextSort = CATALOG_SORT_OPTIONS.some((option) => option.value === nextSortValue)
+        ? nextSortValue
         : SORT_OPTIONS.NEWEST;
 
       state.set({
@@ -303,6 +306,8 @@ export function createCatalogVm({
     /**
      * Limpia todos los filtros activos y recarga el catálogo (AC:
      * botón "Limpiar filtros" del estado sin resultados).
+     *
+     * @returns {Promise<void>} Se resuelve cuando el estado quedó actualizado.
      */
     clearFilters: () => {
       state.set({
@@ -317,6 +322,7 @@ export function createCatalogVm({
     /**
      * Navega a una página del catálogo.
      * @param {number} page Página destino (base 1).
+     * @returns {Promise<void>}
      */
     goToPage: (page) => {
       const nextPage = Number.isSafeInteger(Number(page)) && Number(page) > 0
@@ -326,6 +332,7 @@ export function createCatalogVm({
     },
     /**
      * Reintenta la carga de la página actual (botón "Reintentar").
+     * @returns {Promise<void>}
      */
     retry: () => load(state.value.meta.page || 1),
   };

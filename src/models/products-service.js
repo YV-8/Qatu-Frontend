@@ -1,22 +1,22 @@
 import { http } from '../core/http-client.js';
-import { SORT_OPTIONS } from './product-sort-options.js';
 
+// SORT_OPTIONS vive en product-sort-options.js. Se reexporta para no romper
+// a quien todavía lo importe desde este archivo.
 export { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from './product-sort-options.js';
 
-const API_PREFIX = '/api/v1';
+const API_PREFIX = '';
 
 // Imagen de respaldo cuando el producto no trae foto.
 const FALLBACK_PHOTO =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420">' +
-      '<rect width="100%" height="100%" fill="#eceff3"/></svg>',
+    '<rect width="100%" height="100%" fill="#eceff3"/></svg>',
   );
 
 /**
  * Convierte la lista de categorías del backend a la forma que usa la UI:
- * una sola categoría -> objeto, varias -> arreglo, ninguna -> null
- * (son las mismas formas que ya tenían los datos demo).
+ * una sola categoría -> objeto, varias -> arreglo, ninguna -> null.
  *
  * @param {{categoryId: number, name: string}[]} [list] Categorías del backend.
  * @returns {{id: string, name: string}|{id: string, name: string}[]|null}
@@ -81,6 +81,9 @@ export const productsService = {
   /**
    * Lista productos paginados del catálogo general.
    *
+   * El backend hoy soporta: categoría, texto (`q`), página y tamaño de página.
+   * `sort`, `minPrice` y `maxPrice` se aceptan pero todavía se ignoran.
+   *
    * @param {Object} [options] Opciones de listado.
    * @param {string} [options.category] Id numérico de la categoría.
    * @param {string} [options.q] Búsqueda por nombre o descripción (2 a 100 caracteres).
@@ -116,5 +119,27 @@ export const productsService = {
   async getById(productId) {
     const body = await http.get(`${API_PREFIX}/products/${encodeURIComponent(productId)}`);
     return toProductDetail(body);
+  },
+
+    /**
+   * Categorías con productos para un texto de búsqueda (o todas si no hay texto).
+   * Se vuelve a pedir cada vez que cambia la búsqueda, así el filtro nunca queda estático.
+   *
+   * @param {{q?: string}} [options] Texto de búsqueda actual.
+   * @returns {Promise<{value: string, label: string, count: number}[]>}
+   * @throws {Error} `HTTP <status>` cuando el backend responde con error.
+   */
+  async listCategories({ q = '' } = {}) {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    const suffix = params.size ? `?${params}` : '';
+
+    const body = await http.get(`${API_PREFIX}/products/categories${suffix}`);
+
+    return (Array.isArray(body) ? body : []).map((item) => ({
+      value: String(item.categoryId),
+      label: item.name,
+      count: item.productCount,
+    }));
   },
 };
