@@ -1,7 +1,7 @@
 .catalog-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: stretch;
+  align-items: flex-start;
   gap: var(--space-3);
   margin-bottom: var(--space-6);
 }
