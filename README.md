@@ -4,23 +4,39 @@ Single-page application (SPA) for the Qatu marketplace, built with **vanilla Jav
 
 The platform has three user profiles: **buyer**, **seller**, and **admin**. A buyer can request to become a seller, and an admin approves or rejects the request.
 
-## Requirements
+---
 
-- Node.js 20 or higher
-- npm
-- Git
+## 1. Software Requirements
 
-## Quick start (under 15 minutes)
+To make sure the Front End runs correctly, ensure you have the following software installed on your machine:
 
+* **Node.js**: Version `20.0.0` or higher.
+* **npm**: Package manager bundled with Node.js.
+* **Git**: For cloning and version controlling the repository.
+
+---
+
+## 2. Steps to Run the Front End Successfully
+
+Follow this step-by-step procedure to prepare your environment and launch the application in under 15 minutes:
+
+### Step 1: Clone the repository
 ```bash
 git clone <repository-url>
 cd qatu-frontend
+```
+### Step 2: Install dependencies
+```
 npm install
+```
+### Step 3: Configure the local environment file
+```
 cp .env.example .env.development
 ```
 
 Open `.env.development`, fill in the values (see the variables table below), and run:
 
+### Step 4: Start the development server
 ```bash
 npm run dev
 ```
@@ -55,16 +71,16 @@ cp .env.example .env.production
 | `VITE_SUPABASE_ANON_KEY` | Supabase public (anon) key | `eyJ...` |
 | `VITE_ENABLE_DEBUG_LOGS` | Console logs (`false` in production) | `true` |
 
-Supabase values are found under *Project Settings → API*. Staging and production values are shared by the team through a private channel, never through Git.
+**Note:** Supabase values are found under *Project Settings → API*. Staging and production values are shared by the team through a private channel, never through Git.
 
-### Security
+## Security
 
 - Everything in a frontend is visible in the browser, so only variables that are public by design belong here.
 - **Never** add the `service_role` key, database credentials, or third-party secrets to this project.
 - Vite only exposes variables prefixed with `VITE_`.
 - `src/config/env.js` is the only file that reads environment variables; the rest of the code imports `env` from it.
 
-## Scripts
+## Available Scripts
 
 | Command | Description |
 |---|---|

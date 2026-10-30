@@ -7,6 +7,8 @@ import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
 import '../../components/add-to-cart-button/add-to-cart-button.js';
 import '../../components/quantity-stepper/quantity-stepper.js';
+import { createRelatedProductsVm } from '../../viewmodels/related-products-vm.js';
+import { renderRelatedProducts } from '../../components/related-products/related-products.js';
 
 /** Devuelve nombres de categoría para un valor individual o un arreglo. */
 function categoryNamesOf(category) {
@@ -35,6 +37,16 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
   root.replaceChildren(section);
 
   const content = section.querySelector('[data-content]');
+  const relatedVm = createRelatedProductsVm();
+  const disposeRelated = renderRelatedProducts(section, relatedVm, { onAddToCart });
+
+  let relatedLoadedFor = null;
+  function loadRelatedIfReady(state) {
+    if (state.status !== DETAIL_STATUS.READY || !state.product) return;
+    if (state.product.id === relatedLoadedFor) return;
+    relatedLoadedFor = state.product.id;
+    relatedVm.load(state.product);
+  }
 
   /** Estado de carga: esqueleto + mensaje accesible. */
   function renderLoading() {
@@ -203,5 +215,15 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
   }
 
   render(vm.state.value);
-  return vm.state.subscribe(render);
+  loadRelatedIfReady(vm.state.value);
+
+  const unsubscribeDetail = vm.state.subscribe((state) => {
+    render(state);
+    loadRelatedIfReady(state);
+  });
+
+  return () => {
+    unsubscribeDetail();
+    disposeRelated();
+  };
 }

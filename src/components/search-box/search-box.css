@@ -4,17 +4,21 @@
 }
 
 .search {
+  display: block;
+}
+
+.field {
   position: relative;
-  display: flex;
-  align-items: center;
 }
 
 .icon {
   position: absolute;
-  left: var(--space-3);
+  top: 50%;
+  left: var(--space-4);
   display: inline-flex;
   color: var(--color-text-subtle);
   pointer-events: none;
+  transform: translateY(-50%);
 }
 
 input {
@@ -34,4 +38,19 @@ input::placeholder {
 
 input:focus {
   border-color: var(--color-focus-ring);
+}
+
+.hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.4;
+  color: var(--color-danger, #b3261e);
+}
+
+.hint[hidden] {
+  display: none;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--color-danger, #b3261e);
 }

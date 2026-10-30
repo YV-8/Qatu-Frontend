@@ -3,6 +3,7 @@ import { createProductCard } from '../../components/product-card/product-card.js
 import { createPagination } from '../../components/pagination/pagination.js';
 import { CATALOG_STATUS } from '../../viewmodels/catalog-vm.js';
 import { createCatalogToolbar } from './catalog-toolbar.js';
+import '../../components/product-skeleton/product-skeleton.js';
 
 /**
  * Pantalla del catálogo general de productos (FE-US-12).
@@ -12,24 +13,10 @@ import { createCatalogToolbar } from './catalog-toolbar.js';
  * No llama al backend directamente: toda la lógica vive en el viewmodel.
  *
  * @param {HTMLElement} root Elemento contenedor (por ejemplo #app).
- * @param {{state: Observable, retry: Function, search: Function,
- *   clearFilters: Function, goToPage: Function}} vm ViewModel.
+ * @param {{state: Observable, retry: Function, goToPage: Function}} vm ViewModel.
  * @returns {() => void} Función que desuscribe la vista del viewmodel.
  */
-export function renderCatalog(
-  root,
-  vm,
-  {
-    onAddToCart,
-    onSearchChange,
-    onSortChange,
-    onCategoryChange,
-    onPriceChange,
-    onAuthorChange,
-    onPageChange,
-    onFiltersClear,
-  } = {},
-) {
+export function renderCatalog(root, vm, { onAddToCart } = {}) {
   const section = document.createElement('section');
   section.className = 'catalog';
   section.innerHTML = `
@@ -37,23 +24,14 @@ export function renderCatalog(
       <h1 class="catalog__title">Productos</h1>
       <p class="catalog__summary" data-summary hidden></p>
     </header>
-    <div data-toolbar></div>
-    <main data-content></main>
+    <div data-content></div>
   `;
   root.replaceChildren(section);
 
   const content = section.querySelector('[data-content]');
-  const toolbarSlot = section.querySelector('[data-toolbar]');
   const summary = section.querySelector('[data-summary]');
-  const toolbar = createCatalogToolbar(vm, {
-    onSearchChange,
-    onSortChange,
-    onCategoryChange,
-    onPriceChange,
-    onAuthorChange,
-    onFiltersClear,
-  });
-  toolbarSlot.replaceChildren(toolbar.element);
+  const toolbar = createCatalogToolbar(vm);
+  content.before(toolbar.element);
 
   /**
    * Tarjetas esqueleto mostradas mientras carga la página.
@@ -63,9 +41,7 @@ export function renderCatalog(
   function renderLoading() {
     const fragment = document.createDocumentFragment();
     for (let i = 0; i < 6; i += 1) {
-      const skeleton = document.createElement('div');
-      skeleton.className = 'catalog__skeleton';
-      skeleton.setAttribute('aria-hidden', 'true');
+      const skeleton = document.createElement('qatu-product-skeleton');
       fragment.append(skeleton);
     }
     const message = document.createElement('p');
@@ -90,14 +66,14 @@ export function renderCatalog(
     box.setAttribute('role', 'alert');
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
-    title.textContent = 'We could not load the products';
+    title.textContent = 'No pudimos cargar los productos';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
     message.textContent = detail;
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'catalog__retry';
-    retry.textContent = 'Retry';
+    retry.textContent = 'Reintentar';
     retry.addEventListener('click', () => vm.retry());
     box.append(title, message, retry);
     return box;
@@ -115,53 +91,14 @@ export function renderCatalog(
     const title = document.createElement('p');
     title.className = 'catalog__state-title';
     title.textContent = hasFilters
-      ? 'No results for your search'
-      : 'No products found';
+      ? 'Sin resultados para tu búsqueda'
+      : 'No se encontraron productos';
     const message = document.createElement('p');
     message.className = 'catalog__state-detail';
     message.textContent = hasFilters
-      ? 'Try other words or remove a filter.'
-      : 'Try again later or with other filters.';
+      ? 'Probá con otras palabras o quitá algún filtro.'
+      : 'Probá volver más tarde o con otros filtros.';
     box.append(title, message);
-    return box;
-  }
-
-  /**
-   * Estado vacío de una búsqueda (FE-US-19): sugiere ampliar la búsqueda
-   * y ofrece limpiar los filtros. Se distingue del estado de error, que
-   * ofrece reintentar.
-   *
-   * @param {string} query Término buscado.
-   * @returns {HTMLElement} Bloque de sin resultados.
-   */
-  function renderEmptySearch(query) {
-    const box = document.createElement('div');
-    box.className = 'catalog__state catalog__state--search';
-    box.setAttribute('role', 'status');
-    const icon = document.createElement('span');
-    icon.className = 'catalog__state-icon';
-    icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = `
-      <svg viewBox="0 0 48 48" focusable="false">
-        <circle cx="21" cy="21" r="11" fill="none" stroke="currentColor" stroke-width="3" />
-        <path d="m29 29 9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-      </svg>
-    `;
-    const title = document.createElement('p');
-    title.className = 'catalog__state-title';
-    title.textContent = query
-      ? `No results for “${query}”`
-      : 'No products with those filters';
-    const message = document.createElement('p');
-    message.className = 'catalog__state-detail';
-    message.textContent =
-      'Try shorter words, fewer terms, or check your spelling.';
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'catalog__clear';
-    clear.textContent = 'Clear filters';
-    clear.addEventListener('click', () => toolbar.clearAll());
-    box.append(icon, title, message, clear);
     return box;
   }
 
@@ -179,10 +116,7 @@ export function renderCatalog(
     for (const product of products) grid.append(createProductCard(product, { onAddToCart }));
     const pagination = createPagination({
       meta,
-      onPageChange: (page) => {
-        vm.goToPage(page);
-        onPageChange?.(page);
-      },
+      onPageChange: (page) => vm.goToPage(page),
     });
     const wrapper = document.createElement('div');
     wrapper.append(grid, pagination);
@@ -201,12 +135,9 @@ export function renderCatalog(
    *
    * @param {{status: string, products: Object[], meta: Object, error: string}} state Estado.
    */
+  const hasActiveFilters = (filters) => Object.values(filters ?? {}).some(Boolean);
   function render(state) {
-    const hasSummary = [
-      CATALOG_STATUS.READY,
-      CATALOG_STATUS.EMPTY,
-      CATALOG_STATUS.EMPTY_SEARCH,
-    ].includes(state.status);
+    const hasSummary = state.status === CATALOG_STATUS.READY;
     summary.hidden = !hasSummary;
     if (hasSummary) {
       summary.textContent =
@@ -221,10 +152,7 @@ export function renderCatalog(
         content.replaceChildren(renderError(state.error));
         break;
       case CATALOG_STATUS.EMPTY:
-        content.replaceChildren(renderEmpty(false));
-        break;
-      case CATALOG_STATUS.EMPTY_SEARCH:
-        content.replaceChildren(renderEmptySearch(state.filters.q));
+        content.replaceChildren(renderEmpty(hasActiveFilters(state.filters)));
         break;
       default:
         content.replaceChildren(renderReady(state.products, state.meta));
@@ -232,9 +160,5 @@ export function renderCatalog(
   }
 
   render(vm.state.value);
-  const unsubscribe = vm.state.subscribe(render);
-  return () => {
-    unsubscribe();
-    toolbar.dispose();
-  };
+  return vm.state.subscribe(render);
 }
