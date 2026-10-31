@@ -14,9 +14,19 @@ import '../../components/product-skeleton/product-skeleton.js';
  *
  * @param {HTMLElement} root Elemento contenedor (por ejemplo #app).
  * @param {{state: Observable, retry: Function, goToPage: Function}} vm ViewModel.
+ * @param {Object} [options] Acciones y callbacks de sincronización con la ruta.
  * @returns {() => void} Función que desuscribe la vista del viewmodel.
  */
-export function renderCatalog(root, vm, { onAddToCart } = {}) {
+export function renderCatalog(root, vm, {
+  onAddToCart,
+  onSearchChange,
+  onSortChange,
+  onCategoryChange,
+  onPriceChange,
+  onAuthorChange,
+  onPageChange,
+  onFiltersClear,
+} = {}) {
   const section = document.createElement('section');
   section.className = 'catalog';
   section.innerHTML = `
@@ -30,7 +40,14 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
 
   const content = section.querySelector('[data-content]');
   const summary = section.querySelector('[data-summary]');
-  const toolbar = createCatalogToolbar(vm);
+  const toolbar = createCatalogToolbar(vm, {
+    onSearchChange,
+    onSortChange,
+    onCategoryChange,
+    onPriceChange,
+    onAuthorChange,
+    onFiltersClear,
+  });
   content.before(toolbar.element);
 
   /**
@@ -116,7 +133,10 @@ export function renderCatalog(root, vm, { onAddToCart } = {}) {
     for (const product of products) grid.append(createProductCard(product, { onAddToCart }));
     const pagination = createPagination({
       meta,
-      onPageChange: (page) => vm.goToPage(page),
+      onPageChange: (page) => {
+        vm.goToPage(page);
+        onPageChange?.(page);
+      },
     });
     const wrapper = document.createElement('div');
     wrapper.append(grid, pagination);
