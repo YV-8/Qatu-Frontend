@@ -52,7 +52,7 @@ class PurchaseConfirmationView extends HTMLElement {
 
     const info = document.createElement('p');
     info.className = 'purchase-info';
-    const parts = [`Purchase #${number}`, formatPrice(total, 'MXN', 'en-MX')];
+    const parts = [`Purchase #${number}`, formatPrice(total)];
     if (sellersNotified) parts.push('Sellers were notified');
     info.textContent = parts.join(' • ');
 

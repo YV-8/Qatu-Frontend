@@ -87,8 +87,8 @@ class CartItem extends HTMLElement {
     this.detailsElement.textContent = product.details;
     this.quantityContainer.setAttribute('aria-label', `Quantity of ${product.name}`);
     this.quantityValue.textContent = product.quantity;
-    this.subtotalElement.textContent = formatPrice(product.price * product.quantity, 'MXN', 'en-MX');
-    this.unitPriceElement.textContent = `${formatPrice(product.price, 'MXN', 'en-MX')} each`;
+    this.subtotalElement.textContent = formatPrice(product.price * product.quantity);
+    this.unitPriceElement.textContent = `${formatPrice(product.price)} each`;
 
     this.card.querySelectorAll('[data-action]').forEach((button) => {
       button.dataset.id = product.id;
