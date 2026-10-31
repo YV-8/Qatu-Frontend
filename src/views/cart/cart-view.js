@@ -109,7 +109,7 @@ class CartView extends HTMLElement {
     const totalLabel = document.createElement('span');
     totalLabel.textContent = 'Total';
     const totalValue = document.createElement('span');
-    totalValue.textContent = formatPrice(total, 'MXN', 'en-MX');
+    totalValue.textContent = formatPrice(total);
     totalLine.append(totalLabel, totalValue);
 
     const checkoutLink = document.createElement('a');
