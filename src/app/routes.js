@@ -10,6 +10,8 @@ import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmatio
 import '../views/purchase-confirmation/purchase-confirmation-view.js';
 import { createAddToCart } from './cart-actions.js';
 import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
+import { createSellerProductsVm } from '../viewmodels/seller-products-vm.js';
+import { renderSellerProducts } from '../views/seller-products/seller-products-view.js';
 
 /** conserve the cart page future local store */
 function createCartPage(cartViewModel) {
@@ -146,6 +148,18 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             view.purchase = purchase;
             return view;
         },
+
+        '/seller/products': () => {
+            const viewModel = createSellerProductsVm();
+            return mounter.mount((root) => {
+                const dispose = renderSellerProducts(root, viewModel);
+                viewModel.load();
+                return dispose;
+            });
+        },
+
+        '/seller/products/new': placeholderPage('Añadir producto'),
+        '/seller/products/:id/edit': placeholderPage('Editar producto'),
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
         '/chat': placeholderPage('Chat'),
