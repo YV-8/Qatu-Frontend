@@ -73,7 +73,8 @@ export function createProductDetailVm({ getProduct = productModel.getById } = {}
     } catch (error) {
       if (requestId !== latestRequest) return;
       const message = error?.message || 'Error desconocido';
-      const notFound = message === 'HTTP 404';
+      //const notFound = message === 'HTTP 404';
+      const notFound = error?.status === 404;
       state.set({
         ...state.value,
         status: notFound ? DETAIL_STATUS.NOT_FOUND : DETAIL_STATUS.ERROR,

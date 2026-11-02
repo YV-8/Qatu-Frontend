@@ -172,6 +172,7 @@ export function renderCatalog(root, vm, {
         content.replaceChildren(renderError(state.error));
         break;
       case CATALOG_STATUS.EMPTY:
+      case CATALOG_STATUS.EMPTY_SEARCH:
         content.replaceChildren(renderEmpty(hasActiveFilters(state.filters)));
         break;
       default:
