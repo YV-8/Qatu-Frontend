@@ -14,7 +14,8 @@ export function createSidebarVm({ badges = {} } = {}) {
         const user = session.user.value;
 
         const items = NAV_ITEMS.map((item) => {
-            const locked = Boolean(item.requiresAuth) && !user;
+            const requiresAnotherRole = item.roles?.length && !item.roles.includes(user?.role);
+            const locked = (Boolean(item.requiresAuth) && !user) || Boolean(requiresAnotherRole);
             const badgeSource = item.badge ? badges[item.badge] : null;
 
             return {
