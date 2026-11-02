@@ -93,10 +93,13 @@ export const productsService = {
    *   Productos de la página y metadatos de paginación.
    * @throws {Error} `HTTP <status>` cuando el backend responde con error.
    */
-  async list({ category = '', q = '', page = 1, limit = 12 } = {}) {
+  async list({ category = '', q = '', page = 1, limit = 12, sort = '', minPrice = '', maxPrice = '' } = {}) {
     const params = new URLSearchParams();
     if (category) params.set('categoryId', category);
     if (q) params.set('q', q);
+    if (sort) params.set('sort', sort);
+    if (minPrice !== '') params.set('minPrice', String(minPrice));
+    if (maxPrice !== '') params.set('maxPrice', String(maxPrice));
     params.set('page', String(page));
     params.set('pageSize', String(limit));
 
