@@ -12,6 +12,8 @@ import { createAddToCart } from './cart-actions.js';
 import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
 import { createSellerProductsVm } from '../viewmodels/seller-products-vm.js';
 import { renderSellerProducts } from '../views/seller-products/seller-products-view.js';
+import { createProductEditVm } from '../viewmodels/product-edit-vm.js';
+import { renderProductEdit } from '../views/product-edit/product-edit-view.js';
 
 /** conserve the cart page future local store */
 function createCartPage(cartViewModel) {
@@ -156,8 +158,17 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             });
         },
 
-        '/seller/products/new': placeholderPage('Añadir producto'),
-        '/seller/products/:id/edit': placeholderPage('Editar producto'),
+        '/seller/products/new': placeholderPage('Add product'),
+        '/seller/products/:id/edit': ({ params }) => {
+            const viewModel = createProductEditVm();
+            return mounter.mount((root) => {
+                const disposeView = renderProductEdit(root, viewModel, {
+                    onDone: () => navigate('/seller/products'),
+                });
+                viewModel.load(params.id);
+                return disposeView;
+            });
+        },
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
         '/chat': placeholderPage('Chat'),
