@@ -13,14 +13,21 @@ export const SELLER_PRODUCTS_STATUS = Object.freeze({
 });
 
 const STATUS_PRESENTATION = Object.freeze({
+  [SELLER_PRODUCT_STATUS.DRAFT]: { label: 'Draft', tone: 'neutral' },
   [SELLER_PRODUCT_STATUS.PUBLISHED]: { label: 'Published', tone: 'success' },
-  [SELLER_PRODUCT_STATUS.ARCHIVED]: { label: 'Archive', tone: 'neutral' },
-  [SELLER_PRODUCT_STATUS.WITHDRAW]: { label: 'Withdraw', tone: 'warning' },
+  [SELLER_PRODUCT_STATUS.ARCHIVED]: { label: 'Archived', tone: 'neutral' },
+  [SELLER_PRODUCT_STATUS.WITHDRAW]: { label: 'Withdrawn', tone: 'warning' },
 });
 
 function buildSummary(products) {
   const count = (status) => products.filter((product) => product.status === status).length;
   return [
+    {
+      status: SELLER_PRODUCT_STATUS.DRAFT,
+      label: 'Draft',
+      count: count(SELLER_PRODUCT_STATUS.DRAFT),
+      tone: 'neutral',
+    },
     {
       status: SELLER_PRODUCT_STATUS.PUBLISHED,
       label: 'Published',
@@ -29,13 +36,13 @@ function buildSummary(products) {
     },
     {
       status: SELLER_PRODUCT_STATUS.ARCHIVED,
-      label: 'Archive',
+      label: 'Archived',
       count: count(SELLER_PRODUCT_STATUS.ARCHIVED),
       tone: 'neutral',
     },
     {
       status: SELLER_PRODUCT_STATUS.WITHDRAW,
-      label: 'Withdraw',
+      label: 'Withdrawn',
       count: count(SELLER_PRODUCT_STATUS.WITHDRAW),
       tone: 'warning',
     },
@@ -44,7 +51,7 @@ function buildSummary(products) {
 
 function buildFilters(summary, total, selectedStatus) {
   return [
-    { value: 'all', label: 'Todos', count: total },
+    { value: 'all', label: 'All', count: total },
     ...summary.map((item) => ({
       value: item.status,
       label: item.label,
@@ -61,10 +68,15 @@ function toViewProduct(product) {
 
   return {
     ...product,
+    categoryLabel: Array.isArray(product.category)
+      ? product.category.join(', ')
+      : product.category,
     statusLabel: status.label,
     statusTone: status.tone,
-    formattedPrice: formatPrice(product.price),
-    formattedDate: new Intl.DateTimeFormat('es-BO', {
+    formattedPrice: Number.isFinite(product.price) ? formatPrice(product.price) : 'Not set',
+    stockLabel: Number.isInteger(product.stock) ? `${product.stock} units` : 'Not set',
+    formattedDate: new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/La_Paz',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -133,7 +145,7 @@ export function createSellerProductsVm({ model = sellerProductsModel } = {}) {
         ...state.value,
         status: SELLER_PRODUCTS_STATUS.ERROR,
         products: [],
-        error: error?.message || 'No se pudieron cargar los productos.',
+        error: error?.message || 'Products could not be loaded.',
       });
     }
   }
@@ -159,14 +171,14 @@ export function createSellerProductsVm({ model = sellerProductsModel } = {}) {
     state.set({ ...state.value, isDeleting: true, error: null });
     try {
       const removed = await model.remove(product.id);
-      if (!removed) throw new Error('El producto ya no existe.');
+      if (!removed) throw new Error('The product no longer exists.');
       loadedProducts = await model.list();
       state.set(createState(loadedProducts, { selectedStatus: state.value.selectedStatus }));
     } catch (error) {
       state.set({
         ...state.value,
         isDeleting: false,
-        error: error?.message || 'No se pudo eliminar el producto.',
+        error: error?.message || 'The product could not be deleted.',
       });
     }
   }
