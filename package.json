@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build": "vite build",
     "validate-env": "node scripts/validate-env.js",
     "build:staging": "npm run validate-env -- staging && vite build --mode staging",
     "build:production": "npm run validate-env -- production && vite build --mode production",
