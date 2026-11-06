@@ -1,3 +1,5 @@
+import { http } from '../core/http-client.js';
+
 /**
  * Estados que puede tener un producto administrado por el vendedor.
  * Se mantienen en el Model porque forman parte del dominio, no de la interfaz.
@@ -8,6 +10,16 @@ export const SELLER_PRODUCT_STATUS = Object.freeze({
   ARCHIVED: 'archived',
   WITHDRAW: 'withdraw',
 });
+
+const DEFAULT_CATEGORY_MAP = Object.freeze({
+  Textiles: 1,
+  Ceramics: 2,
+  'Home Decor': 3,
+  Stationery: 4,
+  Jewelry: 5,
+});
+
+let categoryNameToId = { ...DEFAULT_CATEGORY_MAP };
 
 const productPhoto = (background, accent, label) =>
   `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
@@ -24,7 +36,7 @@ const productPhoto = (background, accent, label) =>
 let mockProducts = [
   {
     id: 'PRD-1048',
-    name: 'Bolso tejido Amanecer',
+    name: 'Amanecer woven bag',
     category: 'Textiles',
     price: 185,
     stock: 8,
@@ -86,38 +98,321 @@ const cloneProduct = (product) => ({
   category: Array.isArray(product.category) ? [...product.category] : product.category,
 });
 
+function toCategoryIds(categories = []) {
+  const list = Array.isArray(categories) ? categories : [categories].filter(Boolean);
+  return list
+    .map((item) => {
+      if (typeof item === 'number' && Number.isInteger(item)) return item;
+      const numeric = Number(item);
+      if (Number.isInteger(numeric) && numeric > 0) return numeric;
+      return categoryNameToId[String(item)] ?? null;
+    })
+    .filter((id) => Number.isInteger(id) && id > 0);
+}
+
+function normalizeBackendStatus(status) {
+  const raw = String(status ?? '').toLowerCase();
+  if (raw === 'withdrawn' || raw === 'withdraw') return SELLER_PRODUCT_STATUS.WITHDRAW;
+  if (raw === 'published') return SELLER_PRODUCT_STATUS.PUBLISHED;
+  if (raw === 'archived') return SELLER_PRODUCT_STATUS.ARCHIVED;
+  return SELLER_PRODUCT_STATUS.DRAFT;
+}
+
+function toBackendStatus(status) {
+  const raw = String(status ?? '').toLowerCase();
+  if (raw === SELLER_PRODUCT_STATUS.WITHDRAW || raw === 'withdrawn') return 'withdrawn';
+  if (raw === SELLER_PRODUCT_STATUS.PUBLISHED) return 'published';
+  if (raw === SELLER_PRODUCT_STATUS.ARCHIVED) return 'archived';
+  return 'draft';
+}
+
+function extractStatusFromMessage(message, fallbackStatus) {
+  const match = String(message ?? '').match(/Status:\s*(\w+)/i);
+  return match ? normalizeBackendStatus(match[1]) : normalizeBackendStatus(fallbackStatus);
+}
+
+const IMAGE_CACHE_STORAGE_KEY = 'qatu_seller_uploaded_images';
+const localImageCache = new Map();
+
+try {
+  const rawCache = sessionStorage.getItem(IMAGE_CACHE_STORAGE_KEY);
+  if (rawCache) {
+    Object.entries(JSON.parse(rawCache)).forEach(([key, val]) => {
+      if (typeof val === 'string') localImageCache.set(key, val);
+    });
+  }
+} catch {
+  // Ignorar errores de sessionStorage
+}
+
+function saveImageToLocalCache(placeholderUrl, dataUrl) {
+  localImageCache.set(placeholderUrl, dataUrl);
+  try {
+    sessionStorage.setItem(
+      IMAGE_CACHE_STORAGE_KEY,
+      JSON.stringify(Object.fromEntries(localImageCache)),
+    );
+  } catch {
+    // Si excede la cuota de sessionStorage, se mantiene en memoria durante la sesión
+  }
+}
+
+function resolveImageUrl(url) {
+  const value = String(url ?? '').trim();
+  if (!value) return '';
+  return localImageCache.get(value) ?? value;
+}
+
+function toApiImageUrl(url, index) {
+  const value = String(url ?? '').trim();
+  if (!value) return '';
+  if (value.length <= 2048) return value;
+  for (const [cachedPlaceholder, cachedDataUrl] of localImageCache.entries()) {
+    if (cachedDataUrl === value) return cachedPlaceholder;
+  }
+  const placeholder = `https://picsum.photos/seed/qatu-${Date.now()}-${index + 1}/640/420`;
+  saveImageToLocalCache(placeholder, value);
+  return placeholder;
+}
+
 export const sellerProductsModel = {
+  /**
+   * Obtiene las categorías disponibles desde el backend (GET /api/v1/categories)
+   * y actualiza el mapa interno nombre -> categoryId.
+   */
+  async listCategories() {
+    try {
+      const data = await http.get('/categories');
+      const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : null);
+      if (items && items.length > 0) {
+        const nextMap = {};
+        const names = [];
+        items.forEach((item) => {
+          const id = Number(item.categoryId ?? item.id);
+          const name = String(item.name ?? '').trim();
+          if (name && Number.isInteger(id) && id > 0) {
+            nextMap[name] = id;
+            names.push(name);
+          }
+        });
+        if (names.length > 0) {
+          categoryNameToId = nextMap;
+          return names;
+        }
+      }
+    } catch {
+      // Si el endpoint de categorías aún no está disponible, se mantiene el mapa por defecto
+    }
+    return Object.keys(categoryNameToId);
+  },
+
   /** @returns {Promise<Object[]>} Productos del vendedor, sin filtrar por estado. */
   async list() {
+    try {
+      const data = await http.get('/seller/products');
+      const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : null);
+      if (items) {
+        return items.map((item) => {
+          const name = item.name || 'Untitled product';
+          const images = (Array.isArray(item.images)
+            ? item.images.map((img) => (typeof img === 'string' ? img : img?.url)).filter(Boolean)
+            : [item.mainImageUrl].filter(Boolean)
+          ).map(resolveImageUrl);
+          const categories = Array.isArray(item.categories)
+            ? item.categories
+              .map((cat) => {
+                if (typeof cat === 'string') return cat;
+                const catName = String(cat?.name ?? '').trim();
+                const catId = Number(cat?.categoryId ?? cat?.id);
+                if (catName && Number.isInteger(catId) && catId > 0) {
+                  categoryNameToId[catName] = catId;
+                }
+                return catName;
+              })
+              .filter(Boolean)
+            : (Array.isArray(item.tags) ? item.tags.map((tag) => tag?.name).filter(Boolean) : []);
+          const photo = images[0] ?? productPhoto('#ead9bd', '#a96559', name);
+          return {
+            id: String(item.productId ?? item.id),
+            name,
+            description: item.description ?? '',
+            category: categories,
+            price: item.price ?? null,
+            stock: item.stockQuantity ?? item.stock ?? null,
+            status: normalizeBackendStatus(item.status),
+            images: images.length ? images : [photo],
+            photo,
+            updatedAt: item.updatedAt ?? item.createdAt ?? new Date().toISOString(),
+          };
+        });
+      }
+    } catch {
+      // Fallback a mockProducts si GET /seller/products aún no está activo
+    }
     return mockProducts.map(cloneProduct);
   },
 
   /** Obtiene el detalle editable de un producto del vendedor. */
   async getById(productId) {
-    const product = mockProducts.find((item) => item.id === String(productId));
-    return product ? cloneProduct(product) : null;
+    const targetId = String(productId);
+    const localMatch = mockProducts.find((item) => item.id === targetId);
+
+    try {
+      await this.listCategories();
+      const sellerItems = await this.list();
+      const sellerItem = sellerItems.find((item) => item.id === targetId);
+
+      if (sellerItem) {
+        let detail = null;
+        try {
+          detail = await http.get(`/products/${encodeURIComponent(targetId)}`);
+        } catch {
+          // GET /products/:id solo devuelve productos publicados; ignorar si es draft/withdrawn
+        }
+
+        const detailImages = Array.isArray(detail?.images)
+          ? [...detail.images]
+            .sort((a, b) => (a?.displayOrder ?? 0) - (b?.displayOrder ?? 0))
+            .map((img) => resolveImageUrl(typeof img === 'string' ? img : img?.url))
+            .filter(Boolean)
+          : [];
+        const detailCategories = Array.isArray(detail?.categories)
+          ? detail.categories.map((cat) => (typeof cat === 'string' ? cat : cat?.name)).filter(Boolean)
+          : [];
+
+        const images = localMatch?.images?.length
+          ? localMatch.images
+          : (detailImages.length ? detailImages : sellerItem.images);
+        const category = detailCategories.length ? detailCategories : sellerItem.category;
+
+        return cloneProduct({
+          ...sellerItem,
+          description: detail?.description ?? localMatch?.description ?? sellerItem.description ?? '',
+          category,
+          images,
+          photo: images[0] ?? sellerItem.photo,
+          updatedAt: detail?.updatedAt ?? sellerItem.updatedAt,
+        });
+      }
+    } catch {
+      // Fallback a mock local
+    }
+
+    return localMatch ? cloneProduct(localMatch) : null;
   },
 
   /**
-   * Guarda todos los campos editables del producto.
-   * Esta firma se mantendrá al sustituir el mock por PATCH /seller/products/:id.
+   * Publica o guarda un nuevo producto del vendedor enviándolo al backend:
+   * POST /api/v1/seller/products
    */
-  async update(productId, changes) {
-    const index = mockProducts.findIndex((item) => item.id === String(productId));
-    if (index < 0) return null;
-
+  async create(changes) {
     const images = Array.isArray(changes.images)
       ? changes.images.filter(Boolean).map(String)
-      : mockProducts[index].images;
-    const updated = {
-      ...mockProducts[index],
-      ...changes,
-      id: mockProducts[index].id,
-      images,
-      photo: images[0] ?? mockProducts[index].photo,
-      updatedAt: new Date().toISOString(),
+      : [];
+    const categoryNames = Array.isArray(changes.category)
+      ? [...changes.category]
+      : [changes.category].filter(Boolean);
+
+    const payload = {
+      name: changes.name?.trim() || null,
+      description: changes.description?.trim() || null,
+      price: changes.price ?? null,
+      stockQuantity: changes.stock ?? null,
+      categoryIds: toCategoryIds(categoryNames),
+      images: images.map((url, index) => ({
+        url: toApiImageUrl(url, index),
+        displayOrder: index + 1,
+      })),
     };
-    mockProducts[index] = updated;
+
+    const response = await http.post('/seller/products', payload);
+    const productId = response?.productId ?? response?.id ?? (1050 + mockProducts.length);
+    let finalStatus = normalizeBackendStatus(response?.status ?? changes.status);
+
+    if (changes.status === SELLER_PRODUCT_STATUS.WITHDRAW && finalStatus !== SELLER_PRODUCT_STATUS.WITHDRAW) {
+      await http.patch(`/seller/products/${encodeURIComponent(productId)}/status`, {
+        status: 'withdrawn',
+      });
+      finalStatus = SELLER_PRODUCT_STATUS.WITHDRAW;
+    }
+
+    const name = payload.name || 'Untitled product';
+    const created = {
+      id: String(productId),
+      name,
+      description: payload.description,
+      category: categoryNames,
+      price: changes.price ?? null,
+      stock: changes.stock ?? null,
+      status: finalStatus,
+      images,
+      photo: images[0] ?? productPhoto('#ead9bd', '#a96559', name),
+      updatedAt: new Date().toISOString(),
+      missingFields: response?.missingFields ?? [],
+    };
+    mockProducts = [created, ...mockProducts];
+    return cloneProduct(created);
+  },
+
+  /**
+   * Guarda todos los campos editables del producto en el backend:
+   * PUT /api/v1/seller/products/:id + PATCH /api/v1/seller/products/:id/status cuando cambia el estado.
+   */
+  async update(productId, changes) {
+    const targetId = String(productId);
+    const images = Array.isArray(changes.images)
+      ? changes.images.filter(Boolean).map(String)
+      : [];
+    const categoryNames = Array.isArray(changes.category)
+      ? [...changes.category]
+      : [changes.category].filter(Boolean);
+
+    const payload = {
+      name: changes.name?.trim() || null,
+      description: changes.description?.trim() || null,
+      price: changes.price ?? null,
+      stockQuantity: changes.stock ?? null,
+      categoryIds: toCategoryIds(categoryNames),
+      images: images.map((url, index) => ({
+        url: toApiImageUrl(url, index),
+        displayOrder: index + 1,
+      })),
+    };
+
+    const updateResponse = await http.put(
+      `/seller/products/${encodeURIComponent(targetId)}`,
+      payload,
+    );
+
+    const desiredStatus = normalizeBackendStatus(changes.status);
+    let finalStatus = extractStatusFromMessage(updateResponse?.message, desiredStatus);
+
+    if (desiredStatus !== SELLER_PRODUCT_STATUS.DRAFT && finalStatus !== desiredStatus) {
+      const statusResponse = await http.patch(
+        `/seller/products/${encodeURIComponent(targetId)}/status`,
+        { status: toBackendStatus(desiredStatus) },
+      );
+      finalStatus = normalizeBackendStatus(statusResponse?.newStatus ?? desiredStatus);
+    }
+
+    const name = payload.name || 'Untitled product';
+    const updated = {
+      id: targetId,
+      name,
+      description: payload.description ?? '',
+      category: categoryNames,
+      price: changes.price ?? null,
+      stock: changes.stock ?? null,
+      status: finalStatus,
+      images,
+      photo: images[0] ?? productPhoto('#ead9bd', '#a96559', name),
+      updatedAt: updateResponse?.updatedAt ?? new Date().toISOString(),
+    };
+
+    const index = mockProducts.findIndex((item) => item.id === targetId);
+    if (index >= 0) mockProducts[index] = updated;
+    else mockProducts = [updated, ...mockProducts];
+
     return cloneProduct(updated);
   },
 
