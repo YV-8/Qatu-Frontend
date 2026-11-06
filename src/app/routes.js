@@ -14,6 +14,8 @@ import { createSellerProductsVm } from '../viewmodels/seller-products-vm.js';
 import { renderSellerProducts } from '../views/seller-products/seller-products-view.js';
 import { createProductEditVm } from '../viewmodels/product-edit-vm.js';
 import { renderProductEdit } from '../views/product-edit/product-edit-view.js';
+import { createProductCreateVm } from '../viewmodels/product-create-vm.js';
+import { renderProductCreate } from '../views/product-create/product-create-view.js';
 
 /** conserve the cart page future local store */
 function createCartPage(cartViewModel) {
@@ -158,7 +160,12 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             });
         },
 
-        '/seller/products/new': placeholderPage('Add product'),
+        '/seller/products/new': () => {
+            const viewModel = createProductCreateVm();
+            return mounter.mount((root) => renderProductCreate(root, viewModel, {
+                onDone: () => navigate('/seller/products'),
+            }));
+        },
         '/seller/products/:id/edit': ({ params }) => {
             const viewModel = createProductEditVm();
             return mounter.mount((root) => {
