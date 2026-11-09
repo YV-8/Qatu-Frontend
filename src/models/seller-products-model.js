@@ -183,13 +183,17 @@ export const sellerProductsModel = {
   async listCategories() {
     try {
       const data = await http.get('/categories');
-      const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : null);
+      const items = Array.isArray(data)
+        ? data
+        : (Array.isArray(data?.value)
+          ? data.value
+          : (Array.isArray(data?.items) ? data.items : null));
       if (items && items.length > 0) {
         const nextMap = {};
         const names = [];
         items.forEach((item) => {
-          const id = Number(item.categoryId ?? item.id);
-          const name = String(item.name ?? '').trim();
+          const id = Number(item.categoryId ?? item.CategoryId ?? item.id ?? item.Id);
+          const name = String(item.name ?? item.Name ?? '').trim();
           if (name && Number.isInteger(id) && id > 0) {
             nextMap[name] = id;
             names.push(name);
@@ -209,40 +213,73 @@ export const sellerProductsModel = {
   /** @returns {Promise<Object[]>} Productos del vendedor, sin filtrar por estado. */
   async list() {
     try {
-      const data = await http.get('/seller/products');
-      const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : null);
-      if (items) {
+      let data = await http.get('/seller/products', {
+        params: {
+          '$select': 'ProductId,Name,Price,StockQuantity,Status,MainImageUrl,Categories,CreatedAt,UpdatedAt',
+          '$count': true,
+        },
+      });
+      const items = [];
+      let hasProductList = false;
+
+      while (data) {
+        const pageItems = Array.isArray(data)
+          ? data
+          : (Array.isArray(data?.items)
+            ? data.items
+            : (Array.isArray(data?.value) ? data.value : null));
+        if (!pageItems) break;
+
+        hasProductList = true;
+        items.push(...pageItems);
+        const nextLink = Array.isArray(data) ? null : data['@odata.nextLink'] ?? data.nextLink;
+        if (!nextLink) break;
+        data = await http.get(nextLink);
+      }
+
+      if (hasProductList) {
         return items.map((item) => {
-          const name = item.name || 'Untitled product';
-          const images = (Array.isArray(item.images)
-            ? item.images.map((img) => (typeof img === 'string' ? img : img?.url)).filter(Boolean)
-            : [item.mainImageUrl].filter(Boolean)
+          const name = item.name ?? item.Name ?? 'Untitled product';
+          const rawImages = item.images ?? item.Images;
+          const mainImageUrl = item.mainImageUrl ?? item.MainImageUrl;
+          const images = (Array.isArray(rawImages)
+            ? rawImages.map((img) => (typeof img === 'string' ? img : (img?.url ?? img?.Url))).filter(Boolean)
+            : [mainImageUrl].filter(Boolean)
           ).map(resolveImageUrl);
-          const categories = Array.isArray(item.categories)
-            ? item.categories
+          const rawCategories = item.categories ?? item.Categories;
+          const rawTags = item.tags ?? item.Tags;
+          const categories = Array.isArray(rawCategories)
+            ? rawCategories
               .map((cat) => {
                 if (typeof cat === 'string') return cat;
-                const catName = String(cat?.name ?? '').trim();
-                const catId = Number(cat?.categoryId ?? cat?.id);
+                const catName = String(cat?.name ?? cat?.Name ?? '').trim();
+                const catId = Number(cat?.categoryId ?? cat?.CategoryId ?? cat?.id ?? cat?.Id);
                 if (catName && Number.isInteger(catId) && catId > 0) {
                   categoryNameToId[catName] = catId;
                 }
                 return catName;
               })
               .filter(Boolean)
-            : (Array.isArray(item.tags) ? item.tags.map((tag) => tag?.name).filter(Boolean) : []);
+            : (Array.isArray(rawTags)
+              ? rawTags.map((tag) => tag?.name ?? tag?.Name).filter(Boolean)
+              : []);
           const photo = images[0] ?? productPhoto('#ead9bd', '#a96559', name);
           return {
-            id: String(item.productId ?? item.id),
+            id: String(item.productId ?? item.ProductId ?? item.id ?? item.Id),
             name,
-            description: item.description ?? '',
+            description: item.description ?? item.Description ?? '',
             category: categories,
-            price: item.price ?? null,
-            stock: item.stockQuantity ?? item.stock ?? null,
-            status: normalizeBackendStatus(item.status),
+            price: item.price ?? item.Price ?? null,
+            stock: item.stockQuantity ?? item.StockQuantity ?? item.stock ?? item.Stock ?? null,
+            status: normalizeBackendStatus(item.status ?? item.Status),
             images: images.length ? images : [photo],
             photo,
-            updatedAt: item.updatedAt ?? item.createdAt ?? new Date().toISOString(),
+            updatedAt:
+              item.updatedAt
+              ?? item.UpdatedAt
+              ?? item.createdAt
+              ?? item.CreatedAt
+              ?? new Date().toISOString(),
           };
         });
       }
@@ -270,14 +307,18 @@ export const sellerProductsModel = {
           // GET /products/:id solo devuelve productos publicados; ignorar si es draft/withdrawn
         }
 
-        const detailImages = Array.isArray(detail?.images)
-          ? [...detail.images]
-            .sort((a, b) => (a?.displayOrder ?? 0) - (b?.displayOrder ?? 0))
-            .map((img) => resolveImageUrl(typeof img === 'string' ? img : img?.url))
+        const rawDetailImages = detail?.images ?? detail?.Images;
+        const detailImages = Array.isArray(rawDetailImages)
+          ? [...rawDetailImages]
+            .sort((a, b) => (a?.displayOrder ?? a?.DisplayOrder ?? 0) - (b?.displayOrder ?? b?.DisplayOrder ?? 0))
+            .map((img) => resolveImageUrl(typeof img === 'string' ? img : (img?.url ?? img?.Url)))
             .filter(Boolean)
           : [];
-        const detailCategories = Array.isArray(detail?.categories)
-          ? detail.categories.map((cat) => (typeof cat === 'string' ? cat : cat?.name)).filter(Boolean)
+        const rawDetailCategories = detail?.categories ?? detail?.Categories;
+        const detailCategories = Array.isArray(rawDetailCategories)
+          ? rawDetailCategories
+            .map((cat) => (typeof cat === 'string' ? cat : (cat?.name ?? cat?.Name)))
+            .filter(Boolean)
           : [];
 
         const images = localMatch?.images?.length
@@ -287,11 +328,16 @@ export const sellerProductsModel = {
 
         return cloneProduct({
           ...sellerItem,
-          description: detail?.description ?? localMatch?.description ?? sellerItem.description ?? '',
+          description:
+            detail?.description
+            ?? detail?.Description
+            ?? localMatch?.description
+            ?? sellerItem.description
+            ?? '',
           category,
           images,
           photo: images[0] ?? sellerItem.photo,
-          updatedAt: detail?.updatedAt ?? sellerItem.updatedAt,
+          updatedAt: detail?.updatedAt ?? detail?.UpdatedAt ?? sellerItem.updatedAt,
         });
       }
     } catch {
@@ -326,8 +372,15 @@ export const sellerProductsModel = {
     };
 
     const response = await http.post('/seller/products', payload);
-    const productId = response?.productId ?? response?.id ?? (1050 + mockProducts.length);
-    let finalStatus = normalizeBackendStatus(response?.status ?? changes.status);
+    const productId =
+      response?.productId
+      ?? response?.ProductId
+      ?? response?.id
+      ?? response?.Id
+      ?? (1050 + mockProducts.length);
+    let finalStatus = normalizeBackendStatus(
+      response?.status ?? response?.Status ?? changes.status,
+    );
 
     if (changes.status === SELLER_PRODUCT_STATUS.WITHDRAW && finalStatus !== SELLER_PRODUCT_STATUS.WITHDRAW) {
       await http.patch(`/seller/products/${encodeURIComponent(productId)}/status`, {
@@ -348,7 +401,7 @@ export const sellerProductsModel = {
       images,
       photo: images[0] ?? productPhoto('#ead9bd', '#a96559', name),
       updatedAt: new Date().toISOString(),
-      missingFields: response?.missingFields ?? [],
+      missingFields: response?.missingFields ?? response?.MissingFields ?? [],
     };
     mockProducts = [created, ...mockProducts];
     return cloneProduct(created);
@@ -385,14 +438,23 @@ export const sellerProductsModel = {
     );
 
     const desiredStatus = normalizeBackendStatus(changes.status);
-    let finalStatus = extractStatusFromMessage(updateResponse?.message, desiredStatus);
+    let finalStatus = extractStatusFromMessage(
+      updateResponse?.message ?? updateResponse?.Message,
+      desiredStatus,
+    );
 
     if (desiredStatus !== SELLER_PRODUCT_STATUS.DRAFT && finalStatus !== desiredStatus) {
       const statusResponse = await http.patch(
         `/seller/products/${encodeURIComponent(targetId)}/status`,
         { status: toBackendStatus(desiredStatus) },
       );
-      finalStatus = normalizeBackendStatus(statusResponse?.newStatus ?? desiredStatus);
+      finalStatus = normalizeBackendStatus(
+        statusResponse?.newStatus
+          ?? statusResponse?.NewStatus
+          ?? statusResponse?.status
+          ?? statusResponse?.Status
+          ?? desiredStatus,
+      );
     }
 
     const name = payload.name || 'Untitled product';
@@ -406,7 +468,10 @@ export const sellerProductsModel = {
       status: finalStatus,
       images,
       photo: images[0] ?? productPhoto('#ead9bd', '#a96559', name),
-      updatedAt: updateResponse?.updatedAt ?? new Date().toISOString(),
+      updatedAt:
+        updateResponse?.updatedAt
+        ?? updateResponse?.UpdatedAt
+        ?? new Date().toISOString(),
     };
 
     const index = mockProducts.findIndex((item) => item.id === targetId);
