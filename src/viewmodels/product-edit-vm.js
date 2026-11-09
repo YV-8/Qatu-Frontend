@@ -321,15 +321,18 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
       });
       return updated;
     } catch (error) {
-      const backendDetails = error?.data?.details;
+      const backendDetails = error?.data?.details ?? error?.data?.Details;
       const mappedErrors = { ...state.value.errors };
       if (Array.isArray(backendDetails)) {
         backendDetails.forEach((detail) => {
-          const field = detail?.field === 'stockQuantity'
+          const rawField = String(detail?.field ?? detail?.Field ?? '');
+          const normalized = rawField.charAt(0).toLowerCase() + rawField.slice(1);
+          const field = normalized === 'stockQuantity'
             ? 'stock'
-            : (detail?.field === 'categoryIds' ? 'categories' : detail?.field);
-          if (field && detail?.issue) {
-            mappedErrors[field] = detail.issue;
+            : (normalized === 'categoryIds' ? 'categories' : normalized);
+          const issue = detail?.issue ?? detail?.Issue ?? detail?.message ?? detail?.Message;
+          if (field && issue) {
+            mappedErrors[field] = issue;
           }
         });
       }

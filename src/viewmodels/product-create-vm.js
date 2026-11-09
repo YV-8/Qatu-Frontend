@@ -223,7 +223,12 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
       });
       return created;
     } catch (error) {
-      const backendDetails = error?.data?.details ?? error?.data?.errors ?? null;
+      const backendDetails =
+        error?.data?.details
+        ?? error?.data?.Details
+        ?? error?.data?.errors
+        ?? error?.data?.Errors
+        ?? null;
       const mappedErrors = { ...state.value.errors };
       const fieldMap = {
         name: 'name',
@@ -237,10 +242,11 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
       };
       if (Array.isArray(backendDetails)) {
         backendDetails.forEach((item) => {
-          const rawField = String(item?.field ?? '');
+          const rawField = String(item?.field ?? item?.Field ?? '');
           const targetField = fieldMap[rawField] ?? fieldMap[rawField.charAt(0).toLowerCase() + rawField.slice(1)];
-          if (targetField && item?.message) {
-            mappedErrors[targetField] = String(item.message);
+          const detailMsg = item?.message ?? item?.Message ?? item?.issue ?? item?.Issue;
+          if (targetField && detailMsg) {
+            mappedErrors[targetField] = String(detailMsg);
           }
         });
       } else if (backendDetails && typeof backendDetails === 'object') {
