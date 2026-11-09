@@ -18,7 +18,7 @@ export const productModel = {
    * @returns {Promise<{value: string, label: string}[]>}
    */
   async listCategories() {
-    return [];
+    return productsService.listCategories().catch(() => []);
   },
 
   /**

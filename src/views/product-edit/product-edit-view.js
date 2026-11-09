@@ -1,5 +1,7 @@
 import './product-edit-view.css';
 import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_PRODUCT_CATEGORIES,
   MAX_PRODUCT_IMAGES,
   MAX_PRODUCT_PRICE,
   MIN_PRODUCT_PRICE,
@@ -74,14 +76,18 @@ export function renderProductEdit(root, vm, { onDone } = {}) {
     main.className = 'product-edit__main';
     const basic = createProductSection(1, 'Product information', 'Describe the product clearly and completely.');
 
-    const name = createProductInput('text', state.form.name, { maxlength: '100', autocomplete: 'off' });
+    const name = createProductInput('text', state.form.name, { autocomplete: 'off' });
     const description = document.createElement('textarea');
-    description.rows = 3;
-    description.maxLength = 1000;
+    description.rows = 4;
     description.value = state.form.description;
     basic.append(
       createProductFormField('Product name', 'name', name),
-      createProductFormField('Description', 'description', description, 'Explain its features and benefits.'),
+      createProductFormField(
+        'Description',
+        'description',
+        description,
+        `${state.form.description.length}/${MAX_DESCRIPTION_LENGTH} characters`,
+      ),
     );
 
     const commerce = createProductSection(2, 'Price and inventory', 'Set the price, availability, and classification.');
@@ -117,44 +123,18 @@ export function renderProductEdit(root, vm, { onDone } = {}) {
     const selectedCategories = document.createElement('div');
     selectedCategories.className = 'product-edit__selected-categories';
     selectedCategories.dataset.selectedCategories = '';
-    const categorySearch = createProductInput('search', '', {
-      placeholder: 'Search and add categories…',
-      autocomplete: 'off',
-      'aria-label': 'Search categories',
+    const categorySelect = document.createElement('select');
+    categorySelect.id = 'categories';
+    categorySelect.className = 'product-edit__category-select';
+    categorySelect.dataset.categorySelect = '';
+    categorySelect.setAttribute('aria-label', 'Select category');
+    categorySelect.addEventListener('change', () => {
+      if (categorySelect.value) {
+        vm.addCategory(categorySelect.value);
+        categorySelect.value = '';
+      }
     });
-    categorySearch.className = 'product-edit__category-search';
-    const categoryOptions = document.createElement('div');
-    categoryOptions.className = 'product-edit__category-options';
-    categoryOptions.setAttribute('role', 'group');
-    categoryOptions.setAttribute('aria-label', 'Category results');
-    const customCategories = state.form.categories.filter(
-      (item) => !state.categoryOptions.includes(item),
-    );
-    [...state.categoryOptions, ...customCategories].forEach((item) => {
-      const option = document.createElement('label');
-      option.className = 'product-edit__category-option';
-      option.dataset.search = item.toLocaleLowerCase('en-US');
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.value = item;
-      checkbox.checked = state.form.categories.includes(item);
-      checkbox.addEventListener('change', () => {
-        const selected = [...categoryOptions.querySelectorAll('input:checked')]
-          .map((control) => control.value);
-        vm.updateField('categories', selected);
-      });
-      const text = document.createElement('span');
-      text.textContent = item;
-      option.append(checkbox, text);
-      categoryOptions.append(option);
-    });
-    categorySearch.addEventListener('input', () => {
-      const query = categorySearch.value.trim().toLocaleLowerCase('en-US');
-      categoryOptions.querySelectorAll('.product-edit__category-option').forEach((option) => {
-        option.hidden = Boolean(query) && !option.dataset.search.includes(query);
-      });
-    });
-    categoryPicker.append(selectedCategories, categorySearch, categoryOptions);
+    categoryPicker.append(selectedCategories, categorySelect);
     const status = document.createElement('select');
     state.statusOptions.forEach(({ value, label }) => {
       status.append(new Option(label, value, false, value === state.form.status));
@@ -163,7 +143,7 @@ export function renderProductEdit(root, vm, { onDone } = {}) {
     statusField.classList.add('product-edit__status-field');
     commerce.append(
       row,
-      createProductFormField('Categories', 'categories', categoryPicker, 'Search and select all that apply.'),
+      createProductFormField('Categories', 'categories', categoryPicker, `Select 1 to ${MAX_PRODUCT_CATEGORIES} categories.`),
     );
     const draftNotice = document.createElement('p');
     draftNotice.className = 'product-edit__draft-notice';
@@ -262,6 +242,7 @@ export function renderProductEdit(root, vm, { onDone } = {}) {
   function renderSelectedCategories(state) {
     const container = page.querySelector('[data-selected-categories]');
     if (!container) return;
+    const limitReached = state.form.categories.length >= MAX_PRODUCT_CATEGORIES;
     const tags = state.form.categories.map((category) => {
       const tag = document.createElement('span');
       tag.className = 'product-edit__category-tag';
@@ -272,7 +253,7 @@ export function renderProductEdit(root, vm, { onDone } = {}) {
       remove.setAttribute('aria-label', `Remove ${category} category`);
       remove.textContent = '×';
       remove.addEventListener('click', () => {
-        vm.updateField('categories', state.form.categories.filter((item) => item !== category));
+        vm.removeCategory(category);
       });
       tag.append(text, remove);
       return tag;
@@ -285,9 +266,22 @@ export function renderProductEdit(root, vm, { onDone } = {}) {
     } else {
       container.replaceChildren(...tags);
     }
-    page.querySelectorAll('.product-edit__category-option input').forEach((checkbox) => {
-      checkbox.checked = state.form.categories.includes(checkbox.value);
-    });
+
+    const select = page.querySelector('[data-category-select]');
+    if (select) {
+      const available = state.categoryOptions.filter(
+        (item) => !state.form.categories.includes(item),
+      );
+      const placeholderText = limitReached
+        ? `Maximum of ${MAX_PRODUCT_CATEGORIES} categories reached`
+        : 'Select a category…';
+      select.replaceChildren(
+        new Option(placeholderText, '', true, true),
+        ...available.map((item) => new Option(item, item)),
+      );
+      select.dataset.constraintDisabled = String(limitReached || available.length === 0);
+      select.disabled = limitReached || available.length === 0;
+    }
   }
 
   function renderImages(state) {
@@ -400,6 +394,10 @@ export function renderProductEdit(root, vm, { onDone } = {}) {
     alert.hidden = !state.error;
     alert.textContent = state.error ?? '';
     page.querySelector('[data-dirty]').hidden = !state.isDirty;
+    const descriptionHint = page.querySelector('label[for="description"] .product-edit__hint');
+    if (descriptionHint) {
+      descriptionHint.textContent = `${state.form.description.length}/${MAX_DESCRIPTION_LENGTH} characters`;
+    }
     Object.keys(state.form).forEach((name) => {
       const message = page.querySelector(`[data-error-for="${name}"]`);
       const control = page.querySelector(`[name="${name}"]`) ?? page.querySelector(`#${name}`);

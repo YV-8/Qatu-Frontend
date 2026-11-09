@@ -147,6 +147,46 @@ Routes are protected by role (`buyer`, `seller`, `admin`) in `core/router.js`. T
 - Commit format: `type(scope): description`, for example `feat(config): add env loader`.
 - Types used: `feat`, `fix`, `chore`, `docs`, `style`, `refactor`.
 
+## Docker & GitLab Container Registry
+
+The project includes a multi-stage [`Dockerfile`](Dockerfile) that compiles the application with `node:22-alpine` and serves the production static bundle (`dist/`) with `nginx:alpine`.
+
+### 1. Build the Docker image locally
+```bash
+docker build -t qatu-frontend:latest .
+```
+
+You can also override build-time environment variables with `--build-arg`:
+```bash
+docker build \
+  --build-arg VITE_APP_ENV=production \
+  --build-arg VITE_API_BASE_URL=http://localhost:5217/api/v1 \
+  -t qatu-frontend:latest .
+```
+
+### 2. Run the container locally
+```bash
+docker run -d --name qatu-frontend -p 8080:80 qatu-frontend:latest
+```
+Open `http://localhost:8080` in your browser. To stop and remove the container:
+```bash
+docker rm -f qatu-frontend
+```
+
+### 3. Push the image to the GitLab Container Registry
+> **Note:** Docker image repository paths must be all lowercase. Ensure you have a GitLab Personal Access Token with `read_registry` and `write_registry` scopes.
+
+```bash
+# 1. Log in to the GitLab Container Registry
+docker login registry.gitlab.com
+
+# 2. Tag the image with the lowercase GitLab registry path
+docker tag qatu-frontend:latest registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_frontend:latest
+
+# 3. Push the image to the registry
+docker push registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_frontend:latest
+```
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

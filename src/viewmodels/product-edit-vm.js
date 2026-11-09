@@ -3,6 +3,27 @@ import {
   SELLER_PRODUCT_STATUS,
   sellerProductsModel,
 } from '../models/seller-products-model.js';
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_PRODUCT_CATEGORIES,
+  MAX_PRODUCT_IMAGES,
+  MAX_PRODUCT_PRICE,
+  MIN_PRODUCT_PRICE,
+  MIN_PRODUCT_STOCK,
+  normalizeProductName,
+  validateProductField,
+  validateProductForm,
+  withDraftState,
+} from '../utils/product-validation.js';
+
+export {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_PRODUCT_CATEGORIES,
+  MAX_PRODUCT_IMAGES,
+  MAX_PRODUCT_PRICE,
+  MIN_PRODUCT_PRICE,
+  MIN_PRODUCT_STOCK,
+};
 
 export const PRODUCT_EDIT_STATUS = Object.freeze({
   LOADING: 'loading',
@@ -48,20 +69,6 @@ export const PRODUCT_STATUS_OPTIONS = Object.freeze([
   },
 ]);
 
-export const MAX_PRODUCT_IMAGES = 5;
-export const MIN_PRODUCT_PRICE = 1;
-export const MAX_PRODUCT_PRICE = 2000;
-export const MIN_PRODUCT_STOCK = 1;
-
-const ESSENTIAL_FIELDS = Object.freeze([
-  { field: 'name', label: 'name' },
-  { field: 'description', label: 'description' },
-  { field: 'price', label: 'price' },
-  { field: 'stock', label: 'stock' },
-  { field: 'categories', label: 'category' },
-  { field: 'images', label: 'image' },
-]);
-
 const emptyForm = () => ({
   name: '',
   description: '',
@@ -83,54 +90,6 @@ function toForm(product) {
       ? [...product.category]
       : [product.category].filter(Boolean),
     status: product.status ?? SELLER_PRODUCT_STATUS.PUBLISHED,
-  };
-}
-
-function validate(form) {
-  const errors = {};
-  if (form.name.trim() && form.name.trim().length < 3) {
-    errors.name = 'The name must be at least 3 characters long.';
-  }
-  if (
-    form.price !== ''
-    && (!Number.isFinite(Number(form.price))
-      || Number(form.price) < MIN_PRODUCT_PRICE
-      || Number(form.price) > MAX_PRODUCT_PRICE)
-  ) {
-    errors.price = `Enter a price between USD ${MIN_PRODUCT_PRICE} and USD ${MAX_PRODUCT_PRICE}.`;
-  }
-  if (
-    form.stock !== ''
-    && (!Number.isInteger(Number(form.stock)) || Number(form.stock) < MIN_PRODUCT_STOCK)
-  ) {
-    errors.stock = `Enter a whole-number stock value of ${MIN_PRODUCT_STOCK} or more.`;
-  }
-  if (!Object.values(SELLER_PRODUCT_STATUS).includes(form.status)) {
-    errors.status = 'Select a valid status.';
-  }
-  return errors;
-}
-
-function getMissingEssentialFields(form) {
-  return ESSENTIAL_FIELDS.filter(({ field }) => {
-    const value = form[field];
-    if (Array.isArray(value)) return value.length === 0;
-    return String(value ?? '').trim() === '';
-  });
-}
-
-function normalizeProductName(value) {
-  return String(value ?? '')
-    .replace(/^\s+/, '')
-    .replace(/\s{2,}/g, ' ');
-}
-
-function withDraftState(form) {
-  const missing = getMissingEssentialFields(form);
-  return {
-    isDraft: missing.length > 0,
-    missingEssentialFields: missing.map(({ field }) => field),
-    missingEssentialLabels: missing.map(({ label }) => label),
   };
 }
 
@@ -187,12 +146,20 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
   async function load(productId) {
     set({ status: PRODUCT_EDIT_STATUS.LOADING, productId: String(productId), error: null });
     try {
+      let categories = [...PRODUCT_CATEGORIES];
+      if (typeof model.listCategories === 'function') {
+        const remoteCategories = await model.listCategories();
+        if (Array.isArray(remoteCategories) && remoteCategories.length > 0) {
+          categories = remoteCategories;
+        }
+      }
       const product = await model.getById(productId);
       if (!product) {
         set({ status: PRODUCT_EDIT_STATUS.NOT_FOUND });
         return;
       }
       original = toForm(product);
+      const mergedCategories = Array.from(new Set([...categories, ...original.categories]));
       const draftState = withDraftState(original);
       lastNonDraftStatus = original.status === SELLER_PRODUCT_STATUS.DRAFT
         ? SELLER_PRODUCT_STATUS.WITHDRAW
@@ -203,6 +170,7 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
       }
       set({
         status: PRODUCT_EDIT_STATUS.READY,
+        categoryOptions: mergedCategories,
         form: { ...original, images: [...original.images] },
         errors: {},
         isDirty: false,
@@ -230,7 +198,9 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
         : (form.status === SELLER_PRODUCT_STATUS.DRAFT ? lastNonDraftStatus : form.status),
     };
     const errors = { ...state.value.errors };
-    delete errors[field];
+    const fieldError = validateProductField(field, form);
+    if (fieldError) errors[field] = fieldError;
+    else delete errors[field];
     set({
       form,
       errors,
@@ -238,6 +208,27 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
       error: null,
       ...draftState,
     });
+  }
+
+  function addCategory(category) {
+    if (!category || state.value.form.categories.includes(category)) return;
+    if (state.value.form.categories.length >= MAX_PRODUCT_CATEGORIES) {
+      set({
+        errors: {
+          ...state.value.errors,
+          categories: `A maximum of ${MAX_PRODUCT_CATEGORIES} categories are allowed.`,
+        },
+      });
+      return;
+    }
+    updateField('categories', [...state.value.form.categories, category]);
+  }
+
+  function removeCategory(category) {
+    updateField(
+      'categories',
+      state.value.form.categories.filter((item) => item !== category),
+    );
   }
 
   function addImage(dataUrl) {
@@ -282,7 +273,7 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
   }
 
   function requestSave() {
-    const errors = validate(state.value.form);
+    const errors = validateProductForm(state.value.form);
     if (Object.keys(errors).length) {
       set({ errors, error: 'Review the highlighted fields before saving.' });
       return false;
@@ -330,9 +321,25 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
       });
       return updated;
     } catch (error) {
+      const backendDetails = error?.data?.details ?? error?.data?.Details;
+      const mappedErrors = { ...state.value.errors };
+      if (Array.isArray(backendDetails)) {
+        backendDetails.forEach((detail) => {
+          const rawField = String(detail?.field ?? detail?.Field ?? '');
+          const normalized = rawField.charAt(0).toLowerCase() + rawField.slice(1);
+          const field = normalized === 'stockQuantity'
+            ? 'stock'
+            : (normalized === 'categoryIds' ? 'categories' : normalized);
+          const issue = detail?.issue ?? detail?.Issue ?? detail?.message ?? detail?.Message;
+          if (field && issue) {
+            mappedErrors[field] = issue;
+          }
+        });
+      }
       set({
         status: PRODUCT_EDIT_STATUS.READY,
         confirmation: null,
+        errors: mappedErrors,
         error: error?.message || 'The changes could not be saved.',
       });
       return null;
@@ -343,6 +350,8 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
     state,
     load,
     updateField,
+    addCategory,
+    removeCategory,
     addImage,
     addImages,
     removeImage,

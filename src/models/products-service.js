@@ -22,7 +22,10 @@ const FALLBACK_PHOTO =
  * @returns {{id: string, name: string}|{id: string, name: string}[]|null}
  */
 function toCategories(list = []) {
-  const categories = list.map((item) => ({ id: String(item.categoryId), name: item.name }));
+  const categories = list.map((item) => ({
+    id: String(item.categoryId ?? item.CategoryId),
+    name: item.name ?? item.Name,
+  }));
   if (categories.length === 0) return null;
   return categories.length === 1 ? categories[0] : categories;
 }
@@ -33,17 +36,18 @@ function toCategories(list = []) {
  *            mainImageUrl, tags[{categoryId, name}], averageRating, ratingCount }
  */
 function toProduct(item) {
+  const tags = item.tags ?? item.Tags ?? [];
   return {
-    id: String(item.productId),
-    name: item.name,
-    description: item.description,
-    price: item.price,
-    stock: item.stockQuantity,
-    photo: item.mainImageUrl ?? FALLBACK_PHOTO,
-    categoryId: item.tags?.[0] ? String(item.tags[0].categoryId) : null,
-    category: toCategories(item.tags),
-    rating: item.averageRating,
-    ratingCount: item.ratingCount,
+    id: String(item.productId ?? item.ProductId),
+    name: item.name ?? item.Name,
+    description: item.description ?? item.Description,
+    price: item.price ?? item.Price,
+    stock: item.stockQuantity ?? item.StockQuantity,
+    photo: item.mainImageUrl ?? item.MainImageUrl ?? FALLBACK_PHOTO,
+    categoryId: tags[0] ? String(tags[0].categoryId ?? tags[0].CategoryId) : null,
+    category: toCategories(tags),
+    rating: item.averageRating ?? item.AverageRating,
+    ratingCount: item.ratingCount ?? item.RatingCount,
   };
 }
 
@@ -52,62 +56,115 @@ function toProduct(item) {
  * Supuesto a verificar en la pantalla de detalle: `seller` como { id, name }.
  */
 function toProductDetail(item) {
-  const images = (item.images ?? []).map((image) => image.url);
+  const rawImages = item.images ?? item.Images ?? [];
+  const images = rawImages
+    .map((image) => (typeof image === 'string' ? image : (image?.url ?? image?.Url)))
+    .filter(Boolean);
+  const categories = item.categories ?? item.Categories ?? [];
+  const seller = item.seller ?? item.Seller;
   return {
-    id: String(item.productId),
-    name: item.name,
-    description: item.description,
-    price: item.price,
-    stock: item.stockQuantity,
+    id: String(item.productId ?? item.ProductId),
+    name: item.name ?? item.Name,
+    description: item.description ?? item.Description,
+    price: item.price ?? item.Price,
+    stock: item.stockQuantity ?? item.StockQuantity,
     photo: images[0] ?? FALLBACK_PHOTO,
     images: images.length ? images : [FALLBACK_PHOTO],
-    categoryId: item.categories?.[0] ? String(item.categories[0].categoryId) : null,
-    category: toCategories(item.categories),
-    seller: item.seller ? { id: item.seller.sellerId, name: item.seller.displayName } : null,
-    rating: item.averageRating,
-    ratingCount: item.ratingCount,
-    additionalInfo: item.additionalInfo ?? {},
+    categoryId: categories[0] ? String(categories[0].categoryId ?? categories[0].CategoryId) : null,
+    category: toCategories(categories),
+    seller: seller
+      ? {
+          id: seller.sellerId ?? seller.SellerId,
+          name: seller.displayName ?? seller.DisplayName,
+        }
+      : null,
+    rating: item.averageRating ?? item.AverageRating,
+    ratingCount: item.ratingCount ?? item.RatingCount,
+    additionalInfo: item.additionalInfo ?? item.AdditionalInfo ?? {},
   };
+}
+
+function escapeODataString(value) {
+  return String(value ?? '').replace(/'/g, "''");
+}
+
+function toODataOrderBy(sort) {
+  switch (sort) {
+    case 'price_asc':
+      return 'Price asc,ProductId asc';
+    case 'price_desc':
+      return 'Price desc,ProductId desc';
+    case 'rating':
+    case 'rating_desc':
+      return 'AverageRating desc,ProductId desc';
+    case 'name_asc':
+      return 'Name asc,ProductId asc';
+    case 'newest':
+    default:
+      return 'ProductId desc';
+  }
+}
+
+function toODataFilter({ category = '', q = '', minPrice = '', maxPrice = '' } = {}) {
+  const clauses = [];
+  const trimmedQuery = String(q ?? '').trim();
+  if (trimmedQuery) {
+    const escaped = escapeODataString(trimmedQuery.toLowerCase());
+    clauses.push(
+      `(contains(tolower(Name),'${escaped}') or contains(tolower(Description),'${escaped}'))`,
+    );
+  }
+  const trimmedCategory = String(category ?? '').trim();
+  if (trimmedCategory) {
+    const numericCategory = Number(trimmedCategory);
+    if (Number.isInteger(numericCategory) && numericCategory > 0) {
+      clauses.push(`Tags/any(t: t/CategoryId eq ${numericCategory})`);
+    } else {
+      clauses.push(`Tags/any(t: t/Name eq '${escapeODataString(trimmedCategory)}')`);
+    }
+  }
+  if (minPrice !== '' && minPrice != null && Number.isFinite(Number(minPrice))) {
+    clauses.push(`Price ge ${Number(minPrice)}`);
+  }
+  if (maxPrice !== '' && maxPrice != null && Number.isFinite(Number(maxPrice))) {
+    clauses.push(`Price le ${Number(maxPrice)}`);
+  }
+  return clauses.join(' and ');
 }
 
 /**
  * Servicio de productos: capa de datos del catálogo.
  *
- * Concentra el contrato del backend (GET /api/v1/products) para que si la API
+ * Concentra el contrato del backend (GET /api/v1/Products con OData) para que si la API
  * cambia, el cambio ocurra en un solo archivo. Devuelve la estructura
  * paginada que usa la UI: { data: Product[], meta: { page, limit, total } }.
  */
 export const productsService = {
   /**
-   * Lista productos paginados del catálogo general.
-   *
-   * El backend hoy soporta: categoría, texto (`q`), página y tamaño de página.
-   * `sort`, `minPrice` y `maxPrice` se aceptan pero todavía se ignoran.
-   *
-   * @param {Object} [options] Opciones de listado.
-   * @param {string} [options.category] Id numérico de la categoría.
-   * @param {string} [options.q] Búsqueda por nombre o descripción (2 a 100 caracteres).
-   * @param {number} [options.page] Página a obtener (base 1).
-   * @param {number} [options.limit] Tamaño de página.
-   * @returns {Promise<{data: Object[], meta: {page: number, limit: number, total: number}}>}
-   *   Productos de la página y metadatos de paginación.
-   * @throws {Error} `HTTP <status>` cuando el backend responde con error.
+   * Lista productos paginados del catálogo general usando OData.
    */
   async list({ category = '', q = '', page = 1, limit = 12, sort = '', minPrice = '', maxPrice = '' } = {}) {
     const params = new URLSearchParams();
-    if (category) params.set('categoryId', category);
-    if (q) params.set('q', q);
-    if (sort) params.set('sort', sort);
-    if (minPrice !== '') params.set('minPrice', String(minPrice));
-    if (maxPrice !== '') params.set('maxPrice', String(maxPrice));
-    params.set('page', String(page));
-    params.set('pageSize', String(limit));
+    params.set('$select', 'ProductId,Name,Description,Price,StockQuantity,MainImageUrl,Tags,AverageRating,RatingCount');
+    params.set('$orderby', toODataOrderBy(sort));
+    params.set('$top', String(limit));
+    params.set('$skip', String((page - 1) * limit));
+    params.set('$count', 'true');
 
-    const body = await http.get(`${API_PREFIX}/products?${params}`);
+    const filter = toODataFilter({ category, q, minPrice, maxPrice });
+    if (filter) params.set('$filter', filter);
+
+    const body = await http.get(`${API_PREFIX}/Products?${params}`);
+    const items = Array.isArray(body)
+      ? body
+      : (Array.isArray(body?.value)
+        ? body.value
+        : (Array.isArray(body?.items) ? body.items : []));
+    const total = body?.['@odata.count'] ?? body?.totalCount ?? items.length;
 
     return {
-      data: (body.items ?? []).map(toProduct),
-      meta: { page: body.page, limit: body.pageSize, total: body.totalCount },
+      data: items.map(toProduct),
+      meta: { page, limit, total: Number(total) || 0 },
     };
   },
 
@@ -124,25 +181,25 @@ export const productsService = {
     return toProductDetail(body);
   },
 
-    /**
-   * Categorías con productos para un texto de búsqueda (o todas si no hay texto).
-   * Se vuelve a pedir cada vez que cambia la búsqueda, así el filtro nunca queda estático.
-   *
-   * @param {{q?: string}} [options] Texto de búsqueda actual.
-   * @returns {Promise<{value: string, label: string, count: number}[]>}
-   * @throws {Error} `HTTP <status>` cuando el backend responde con error.
+  /**
+   * Categorías disponibles en el catálogo (GET /api/v1/categories).
    */
   async listCategories({ q = '' } = {}) {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     const suffix = params.size ? `?${params}` : '';
 
-    const body = await http.get(`${API_PREFIX}/products/categories${suffix}`);
+    const body = await http
+      .get(`${API_PREFIX}/categories`)
+      .catch(() => http.get(`${API_PREFIX}/products/categories${suffix}`));
+    const items = Array.isArray(body)
+      ? body
+      : (Array.isArray(body?.value) ? body.value : []);
 
-    return (Array.isArray(body) ? body : []).map((item) => ({
-      value: String(item.categoryId),
-      label: item.name,
-      count: item.productCount,
+    return items.map((item) => ({
+      value: String(item.categoryId ?? item.CategoryId),
+      label: item.name ?? item.Name,
+      count: item.productCount ?? item.ProductCount,
     }));
   },
 };

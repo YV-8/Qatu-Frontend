@@ -26,9 +26,9 @@ client.interceptors.response.use(
     (error) => {
         const status = error.response?.status ?? 0;
         const data = error.response?.data;
-        const err = new Error(data?.message ?? `HTTP ${status}`);
+        const err = new Error(data?.message ?? data?.Message ?? `HTTP ${status}`);
         err.status = status;
-        err.code = data?.code ?? null; // ej. QUERY_TOO_SHORT
+        err.code = data?.code ?? data?.Code ?? null; // ej. QUERY_TOO_SHORT
         err.data = data;
         err.canceled = axios.isCancel(error);
         return Promise.reject(err);

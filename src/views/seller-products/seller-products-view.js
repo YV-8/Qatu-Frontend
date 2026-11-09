@@ -19,16 +19,16 @@ export function renderSellerProducts(root, vm) {
   page.innerHTML = `
     <header class="seller-products__header">
       <div>
-        <p class="seller-products__eyebrow">Panel del vendedor</p>
-        <h1>Mis productos</h1>
-        <p class="seller-products__intro">Administra tus publicaciones desde un solo lugar.</p>
+        <p class="seller-products__eyebrow">Seller dashboard</p>
+        <h1>My products</h1>
+        <p class="seller-products__intro">Manage your listings from one place.</p>
       </div>
       <a class="seller-products__add" href="/seller/products/new">
         ${icon('plus')}
-        <span>Añadir producto</span>
+        <span>Add product</span>
       </a>
     </header>
-    <section class="seller-products__summary" aria-label="Resumen por estado" data-summary></section>
+    <section class="seller-products__summary" aria-label="Summary by status" data-summary></section>
     <div data-notice></div>
     <div data-error></div>
     <div data-filter></div>
@@ -65,7 +65,7 @@ export function renderSellerProducts(root, vm) {
     const alert = document.createElement('aside');
     alert.className = 'seller-products__notice';
     alert.setAttribute('role', 'alert');
-    alert.innerHTML = `${icon('warning')}<div><strong>Hay productos retirados</strong><p>Revisa los productos en estado Withdraw. No están visibles para los compradores.</p></div>`;
+    alert.innerHTML = `${icon('warning')}<div><strong>There are withdrawn products</strong><p>Review products in Withdrawn status. They are not visible to buyers.</p></div>`;
     notice.replaceChildren(alert);
   }
 
@@ -83,7 +83,7 @@ export function renderSellerProducts(root, vm) {
     if (fullPage) {
       const retry = document.createElement('button');
       retry.type = 'button';
-      retry.textContent = 'Reintentar';
+      retry.textContent = 'Retry';
       retry.addEventListener('click', vm.retry);
       alert.append(retry);
     }
@@ -95,10 +95,10 @@ export function renderSellerProducts(root, vm) {
     toolbar.className = 'seller-products__filter';
     const label = document.createElement('label');
     label.htmlFor = 'seller-product-status';
-    label.textContent = 'Filtrar por estado';
+    label.textContent = 'Filter by status';
     const select = document.createElement('select');
     select.id = 'seller-product-status';
-    select.setAttribute('aria-label', 'Filtrar productos por estado');
+    select.setAttribute('aria-label', 'Filter products by status');
     filters.forEach((item) => {
       const option = document.createElement('option');
       option.value = item.value;
@@ -123,7 +123,7 @@ export function renderSellerProducts(root, vm) {
     }
     const status = document.createElement('span');
     status.className = 'sr-only';
-    status.textContent = 'Cargando productos…';
+    status.textContent = 'Loading products…';
     list.append(status);
     content.replaceChildren(list);
   }
@@ -131,7 +131,7 @@ export function renderSellerProducts(root, vm) {
   function renderEmpty() {
     const empty = document.createElement('div');
     empty.className = 'seller-products__empty';
-    empty.innerHTML = `${icon('box', 32)}<h2>Aún no tienes productos</h2><p>Crea tu primera publicación para comenzar a vender.</p><a href="/seller/products/new">Añadir producto</a>`;
+    empty.innerHTML = `${icon('box', 32)}<h2>You have no products yet</h2><p>Create your first listing to start selling.</p><a href="/seller/products/new">Add product</a>`;
     content.replaceChildren(empty);
   }
 
@@ -139,12 +139,12 @@ export function renderSellerProducts(root, vm) {
     const selectedFilter = filters.find((item) => item.value === selectedStatus);
     const empty = document.createElement('div');
     empty.className = 'seller-products__empty seller-products__empty--filtered';
-    empty.innerHTML = `${icon('box', 32)}<h2>No hay productos en este estado</h2>`;
+    empty.innerHTML = `${icon('box', 32)}<h2>No products in this status</h2>`;
     const message = document.createElement('p');
-    message.textContent = `No tienes productos con estado ${selectedFilter?.label ?? ''}.`;
+    message.textContent = `You have no products with status ${selectedFilter?.label ?? ''}.`;
     const clear = document.createElement('button');
     clear.type = 'button';
-    clear.textContent = 'Ver todos los productos';
+    clear.textContent = 'View all products';
     clear.addEventListener('click', () => vm.setStatusFilter('all'));
     empty.append(message, clear);
     content.replaceChildren(empty);
@@ -168,7 +168,7 @@ export function renderSellerProducts(root, vm) {
     const title = document.createElement('h2');
     title.textContent = product.name;
     const metadata = document.createElement('p');
-    metadata.textContent = `${product.category} · ${product.id}`;
+    metadata.textContent = `${product.categoryLabel || 'Uncategorized'} · ${product.id}`;
     titleGroup.append(title, metadata);
     const badge = document.createElement('span');
     badge.className = `seller-product__badge seller-product__badge--${product.statusTone}`;
@@ -178,9 +178,9 @@ export function renderSellerProducts(root, vm) {
     const details = document.createElement('dl');
     details.className = 'seller-product__details';
     const detailItems = [
-      ['Precio', product.formattedPrice],
-      ['Stock', `${product.stock} unidades`],
-      ['Actualizado', product.formattedDate],
+      ['Price', product.formattedPrice],
+      ['Stock', Number.isInteger(product.stock) ? `${product.stock} units` : 'Not set'],
+      ['Updated', product.formattedDate],
     ];
     detailItems.forEach(([term, value]) => {
       const wrapper = document.createElement('div');
@@ -198,13 +198,13 @@ export function renderSellerProducts(root, vm) {
     const edit = document.createElement('a');
     edit.href = product.editHref;
     edit.className = 'seller-product__edit';
-    edit.innerHTML = `${icon('edit', 18)}<span>Editar</span>`;
-    edit.setAttribute('aria-label', `Editar ${product.name}`);
+    edit.innerHTML = `${icon('edit', 18)}<span>Edit</span>`;
+    edit.setAttribute('aria-label', `Edit ${product.name}`);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'seller-product__delete';
-    remove.innerHTML = `${icon('trash', 18)}<span>Eliminar</span>`;
-    remove.setAttribute('aria-label', `Eliminar ${product.name}`);
+    remove.innerHTML = `${icon('trash', 18)}<span>Delete</span>`;
+    remove.setAttribute('aria-label', `Delete ${product.name}`);
     remove.addEventListener('click', () => vm.requestDelete(product.id));
     actions.append(edit, remove);
 
@@ -216,12 +216,12 @@ export function renderSellerProducts(root, vm) {
     const heading = document.createElement('div');
     heading.className = 'seller-products__list-heading';
     const title = document.createElement('h2');
-    title.textContent = 'Todos los productos';
+    title.textContent = 'All products';
     const count = document.createElement('p');
     const selectedFilter = filters.find((item) => item.value === selectedStatus);
     count.textContent = selectedStatus === 'all'
-      ? (total === 1 ? '1 producto' : `${total} productos`)
-      : `${visibleTotal} de ${total} · ${selectedFilter?.label ?? ''}`;
+      ? (total === 1 ? '1 product' : `${total} products`)
+      : `${visibleTotal} of ${total} · ${selectedFilter?.label ?? ''}`;
     heading.append(title, count);
     const list = document.createElement('div');
     list.className = 'seller-products__list';
@@ -243,21 +243,21 @@ export function renderSellerProducts(root, vm) {
     dialog.setAttribute('aria-labelledby', 'delete-product-title');
     const title = document.createElement('h2');
     title.id = 'delete-product-title';
-    title.textContent = '¿Eliminar producto?';
+    title.textContent = 'Delete product?';
     const message = document.createElement('p');
-    message.textContent = `“${product.name}” se eliminará de tu lista. Esta acción no se puede deshacer.`;
+    message.textContent = `“${product.name}” will be removed from your list. This action cannot be undone.`;
     const actions = document.createElement('div');
     actions.className = 'seller-products__dialog-actions';
     const cancel = document.createElement('button');
     cancel.type = 'button';
     cancel.className = 'seller-products__cancel';
-    cancel.textContent = 'Cancelar';
+    cancel.textContent = 'Cancel';
     cancel.disabled = isDeleting;
     cancel.addEventListener('click', vm.cancelDelete);
     const confirm = document.createElement('button');
     confirm.type = 'button';
     confirm.className = 'seller-products__confirm';
-    confirm.textContent = isDeleting ? 'Eliminando…' : 'Sí, eliminar';
+    confirm.textContent = isDeleting ? 'Deleting…' : 'Yes, delete';
     confirm.disabled = isDeleting;
     confirm.addEventListener('click', vm.confirmDelete);
     actions.append(cancel, confirm);
