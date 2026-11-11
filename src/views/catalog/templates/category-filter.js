@@ -1,5 +1,5 @@
 import categoryFilterCss from './category-filter.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
 
 const categoryFilterStyleSheet = new CSSStyleSheet();
 categoryFilterStyleSheet.replaceSync(categoryFilterCss);

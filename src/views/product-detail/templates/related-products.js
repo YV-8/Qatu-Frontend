@@ -1,7 +1,7 @@
 import './related-products.css';
-import { createProductCard } from '../product-card/product-card.js';
-import '../product-skeleton/product-skeleton.js';
-import { RELATED_STATUS } from '../../viewmodels/related-products-vm.js';
+import { createProductCard } from './product-card.js';
+import '../../catalog/templates/product-skeleton.js';
+import { RELATED_STATUS } from '../../../viewmodels/related-products-vm.js';
 
 /**
  * Sección "También te puede interesar" al final del detalle de producto.

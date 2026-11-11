@@ -1,5 +1,5 @@
 import filterSelectCss from './filter-select.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
 
 const filterSelectStyleSheet = new CSSStyleSheet();
 filterSelectStyleSheet.replaceSync(filterSelectCss);

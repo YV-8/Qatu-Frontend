@@ -1,5 +1,5 @@
 import priceFilterCss from './price-filter.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
 
 const priceFilterStyleSheet = new CSSStyleSheet();
 priceFilterStyleSheet.replaceSync(priceFilterCss);

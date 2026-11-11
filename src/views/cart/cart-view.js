@@ -1,4 +1,4 @@
-import '../../components/cart/cart-item';
+import './templates/cart-item.js';
 import cartViewCss from './cart-view.css?inline';
 import { formatPrice } from '../../utils/format-price.js';
 
@@ -59,7 +59,7 @@ class CartView extends HTMLElement {
     list.setAttribute('aria-label', 'Selected items');
 
     items.forEach((item) => {
-      const cartItem = document.createElement('cart-item');
+      const cartItem = document.createElement('cart-template');
       cartItem.product = item;
       list.append(cartItem);
     });

@@ -1,11 +1,11 @@
 import './product-card.css';
-import { createAvailabilityBadge } from '../badge/badge.js';
-import { createRating } from '../rating/rating.js';
-import { formatPrice } from '../../utils/format-price.js';
-import '../add-to-cart-button/add-to-cart-button.js';
+import { createAvailabilityBadge } from './badge.js';
+import { createRating } from './rating.js';
+import { formatPrice } from '../../../utils/format-price.js';
+import './add-to-cart-button.js';
 
 // Mantiene la API pública histórica del componente sin duplicar la utilidad.
-export { formatPrice } from '../../utils/format-price.js';
+export { formatPrice } from '../../../utils/format-price.js';
 
 /** Convierte una categoría string u objeto en un nombre visible. */
 function categoryNameOf(category) {

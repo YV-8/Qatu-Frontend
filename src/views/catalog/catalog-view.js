@@ -1,9 +1,9 @@
 import './catalog-view.css';
-import { createProductCard } from '../../components/product-card/product-card.js';
-import { createPagination } from '../../components/pagination/pagination.js';
+import { createProductCard } from '../product-detail/templates/product-card.js';
+import { createPagination } from './templates/pagination.js';
 import { CATALOG_STATUS } from '../../viewmodels/catalog-vm.js';
 import { createCatalogToolbar } from './catalog-toolbar.js';
-import '../../components/product-skeleton/product-skeleton.js';
+import './templates/product-skeleton.js';
 
 /**
  * Pantalla del catálogo general de productos (FE-US-12).

@@ -1,5 +1,5 @@
 import quantityStepperCss from './quantity-stepper.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
 
 const quantityStepperStyleSheet = new CSSStyleSheet();
 quantityStepperStyleSheet.replaceSync(quantityStepperCss);
