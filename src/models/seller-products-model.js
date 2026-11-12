@@ -131,48 +131,20 @@ function extractStatusFromMessage(message, fallbackStatus) {
   return match ? normalizeBackendStatus(match[1]) : normalizeBackendStatus(fallbackStatus);
 }
 
-const IMAGE_CACHE_STORAGE_KEY = 'qatu_seller_uploaded_images';
-const localImageCache = new Map();
-
-try {
-  const rawCache = sessionStorage.getItem(IMAGE_CACHE_STORAGE_KEY);
-  if (rawCache) {
-    Object.entries(JSON.parse(rawCache)).forEach(([key, val]) => {
-      if (typeof val === 'string') localImageCache.set(key, val);
-    });
-  }
-} catch {
-  // Ignorar errores de sessionStorage
-}
-
-function saveImageToLocalCache(placeholderUrl, dataUrl) {
-  localImageCache.set(placeholderUrl, dataUrl);
-  try {
-    sessionStorage.setItem(
-      IMAGE_CACHE_STORAGE_KEY,
-      JSON.stringify(Object.fromEntries(localImageCache)),
-    );
-  } catch {
-    // Si excede la cuota de sessionStorage, se mantiene en memoria durante la sesión
-  }
-}
-
 function resolveImageUrl(url) {
-  const value = String(url ?? '').trim();
-  if (!value) return '';
-  return localImageCache.get(value) ?? value;
+  return String(url ?? '').trim();
 }
 
-function toApiImageUrl(url, index) {
+function toApiImageUrl(url) {
   const value = String(url ?? '').trim();
   if (!value) return '';
-  if (value.length <= 2048) return value;
-  for (const [cachedPlaceholder, cachedDataUrl] of localImageCache.entries()) {
-    if (cachedDataUrl === value) return cachedPlaceholder;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+  } catch {
+    // The error below explains the expected contract to the ViewModel.
   }
-  const placeholder = `https://picsum.photos/seed/qatu-${Date.now()}-${index + 1}/640/420`;
-  saveImageToLocalCache(placeholder, value);
-  return placeholder;
+  throw new Error('Product images must be uploaded before sending them to the backend.');
 }
 
 export const sellerProductsModel = {
@@ -366,7 +338,7 @@ export const sellerProductsModel = {
       stockQuantity: changes.stock ?? null,
       categoryIds: toCategoryIds(categoryNames),
       images: images.map((url, index) => ({
-        url: toApiImageUrl(url, index),
+        url: toApiImageUrl(url),
         displayOrder: index + 1,
       })),
     };
@@ -427,7 +399,7 @@ export const sellerProductsModel = {
       stockQuantity: changes.stock ?? null,
       categoryIds: toCategoryIds(categoryNames),
       images: images.map((url, index) => ({
-        url: toApiImageUrl(url, index),
+        url: toApiImageUrl(url),
         displayOrder: index + 1,
       })),
     };
