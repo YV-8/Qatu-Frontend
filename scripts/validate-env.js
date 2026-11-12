@@ -11,6 +11,7 @@ const required = [
   'VITE_API_BASE_URL',
   'VITE_SUPABASE_URL',
   'VITE_SUPABASE_ANON_KEY',
+  'VITE_SUPABASE_STORAGE_BUCKET',
 ];
 
 // En CI las variables vienen de process.env; en local, de los archivos .env
