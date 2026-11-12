@@ -226,7 +226,7 @@ body {
 
 .app-content {
   min-width: 0;
-  padding: var(--space-6);
+  padding: var(--space-4);
 }
 .navbar:not(:defined) {
   display: block;

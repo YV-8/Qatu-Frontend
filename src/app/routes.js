@@ -176,7 +176,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             mounter.clear();
             return createLoginPage(authVm, navigate);
         },
-        '/register': () => {
+        '/signup': () => {
             mounter.clear();
             return createRegisterPage(authVm, navigate);
         },

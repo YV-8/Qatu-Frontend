@@ -6,13 +6,13 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: var(--space-12) 0;
+  padding: 0;
 }
 
 .auth__card {
   width: min(100%, var(--auth-card-max-width));
   padding: var(--space-8);
-  background: #fce7e1;
+  background: #fce6bb;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
