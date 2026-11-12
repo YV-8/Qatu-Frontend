@@ -1,6 +1,7 @@
 const required = [
     'VITE_APP_ENV', 'VITE_API_BASE_URL',
     'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY',
+    'VITE_SUPABASE_STORAGE_BUCKET',
 ];
 
 for (const key of required) {
@@ -15,5 +16,6 @@ export const env = Object.freeze({
     apiBaseUrl: import.meta.env.VITE_API_BASE_URL,
     supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
     supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+    supabaseStorageBucket: import.meta.env.VITE_SUPABASE_STORAGE_BUCKET,
     debug: import.meta.env.VITE_ENABLE_DEBUG_LOGS === 'true',
 });
