@@ -12,7 +12,7 @@
 .auth__card {
   width: min(100%, var(--auth-card-max-width));
   padding: var(--space-8);
-  background: var(--white);
+  background: #fce7e1;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
