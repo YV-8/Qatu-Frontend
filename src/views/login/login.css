@@ -1,0 +1,100 @@
+:host {
+  display: block;
+}
+
+.auth {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0;
+}
+
+.auth__card {
+  width: min(100%, var(--auth-card-max-width));
+  padding: var(--space-8);
+  background: #fce6bb;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.auth__card h1 {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+.auth__intro,
+.auth__notice,
+.auth__switch {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.auth__intro { margin-top: var(--space-2); }
+.auth__notice { margin-top: var(--space-4); }
+
+.auth__form {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-6);
+}
+
+.auth__form label {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.auth__form input {
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3);
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.auth__form input + label { margin-top: var(--space-4); }
+
+.auth__form button {
+  margin-top: var(--space-6);
+  padding: var(--space-3);
+  color: var(--color-text-inverse);
+  background: var(--color-inverse-bg);
+  border: 0;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
+}
+
+.auth__form button:hover { background: var(--gray-700); }
+
+.auth__error {
+  margin-top: var(--space-3);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.auth__switch {
+  margin-top: var(--space-8);
+  text-align: center;
+}
+
+.auth__switch a {
+  color: var(--color-link);
+  font-weight: var(--weight-semibold);
+}
+
+.auth__switch a:hover {
+  color: var(--color-link-hover);
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .auth { padding: var(--space-6) 0; }
+  .auth__card { padding: var(--space-5); }
+}
