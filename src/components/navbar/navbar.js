@@ -17,7 +17,7 @@ const TEMPLATE = `
     </a>
     <div class="navbar__actions">
       <a href="/login" data-link class="btn" id="login">Log in</a>
-      <a href="/register" data-link class="btn" id="signup">Sign up</a>
+      <a href="/signup" data-link class="btn" id="signup">Sign up</a>
       <button type="button" class="navbar__profile" id="profile" aria-label="Perfil" disabled>
         ${ICON_USER}
       </button>
