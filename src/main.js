@@ -5,12 +5,9 @@ import { createViewMounter } from './core/view-mounter.js';
 import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
-<<<<<<< HEAD
-import { ROLE_HOME, ROUTE_ROLES } from './config/roles.js';
-import { session } from './viewmodels/session-store.js';
-=======
 import { session, restoreSession } from './viewmodels/session-store.js';
 import { authModel } from './models/auth-model.js';
+import { setImageStorageAccessTokenProvider } from './models/image-storage-model.js';
 
 /**
  * Route policy (S1): routes with meta require a session, and `roles`
@@ -24,8 +21,8 @@ function routeGuard({ meta }) {
     if (meta.roles?.length && !meta.roles.includes(user.role)) return '/';
     return null;
 }
->>>>>>> a41a7ba (feat(router): role-based route guard and admin workspace routes)
 
+setImageStorageAccessTokenProvider(() => '<Token access>');
 const cartViewModel = createCartViewModel();
 const { outlet } = createShell(document.querySelector('#app'), {
   badges: { cart: cartViewModel.count },
@@ -39,22 +36,7 @@ restoreSession();
 const router = new Router(
   createRoutes({ mounter, navigate: (url) => router.navigate(url), cartViewModel }),
   outlet,
-<<<<<<< HEAD
-  {
-    authorize: (pattern) => {
-      const allowedRoles = ROUTE_ROLES[pattern];
-      if (!allowedRoles) return null;
-      const user = session.user.value;
-      if (!user) return '/login';
-      return allowedRoles.includes(user.role)
-        ? null
-        : ROLE_HOME[user.role] ?? '/login';
-    },
-    clearView: () => mounter.clear(),
-  },
-=======
   { guard: routeGuard },
->>>>>>> a41a7ba (feat(router): role-based route guard and admin workspace routes)
 );
 
 // Leaving the session while on an admin route must leave the admin workspace too.
