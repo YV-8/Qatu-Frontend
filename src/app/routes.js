@@ -15,23 +15,14 @@ import { createProductEditVm } from '../viewmodels/product-edit-vm.js';
 import { renderProductEdit } from '../views/product-edit/product-edit-view.js';
 import { createProductCreateVm } from '../viewmodels/product-create-vm.js';
 import { renderProductCreate } from '../views/product-create/product-create-view.js';
-
-/** conserve the cart page future local store */
-function createCartPage(cartViewModel) {
-    const cartView = document.createElement('cart-view');
-    cartView.addEventListener('cart-action', (event) => {
-        cartViewModel.handleAction(event.detail);
-    });
-    cartViewModel.state.subscribe((cart) => {
-        cartView.cart = cart;
-    });
-    cartView.cart = cartViewModel.state.value;
-
-    return cartView;
-}
+import { createCartPage } from '../views/cart/cart-view.js';
+import { createAuthVm } from '../viewmodels/auth-vm.js';
+import { createLoginPage } from '../views/login/login.js';
+import { createRegisterPage } from '../views/register/register.js';
 
 export function createRoutes({ mounter, navigate, cartViewModel }) {
     const cartPage = createCartPage(cartViewModel);
+    const authVm = createAuthVm();
     const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
     const addToCart = createAddToCart({ cartViewModel, navigate });
 
@@ -181,8 +172,14 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         '/notifications': placeholderPage('Notifications'),
         '/statistics': placeholderPage('Statistics'),
         '/orders': placeholderPage('Purchase history'),
-        '/login': placeholderPage('Log in'),
-        '/signup': placeholderPage('Sign up'),
+        '/login': () => {
+            mounter.clear();
+            return createLoginPage(authVm, navigate);
+        },
+        '/register': () => {
+            mounter.clear();
+            return createRegisterPage(authVm, navigate);
+        },
 
         '/404': () =>
             mounter.mount((root) => {

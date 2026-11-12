@@ -128,4 +128,19 @@ class CartView extends HTMLElement {
 
 }
 
-customElements.define('cart-view', CartView);
+if (!customElements.get('cart-view')) {
+  customElements.define('cart-view', CartView);
+}
+
+export function createCartPage(cartViewModel) {
+  const cartView = document.createElement('cart-view');
+  cartView.addEventListener('cart-action', (event) => {
+    cartViewModel.handleAction(event.detail);
+  });
+  cartViewModel.state.subscribe((cart) => {
+    cartView.cart = cart;
+  });
+  cartView.cart = cartViewModel.state.value;
+
+  return cartView;
+}

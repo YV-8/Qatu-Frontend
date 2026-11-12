@@ -170,6 +170,7 @@
 
   /* ---------- Layout ---------- */
   --container-max: 1200px;
+  --auth-card-max-width: 25rem;
   --header-height: 64px;
 
   /* Capas */
