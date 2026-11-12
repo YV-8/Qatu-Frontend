@@ -15,6 +15,9 @@ import {
   validateProductForm,
   withDraftState,
 } from '../utils/product-validation.js';
+import { isPersistedImageUrl } from '../models/image-file-model.js';
+import { imageStorageModel } from '../models/image-storage-model.js';
+import { createProductImageWorkflow } from './product-image-workflow.js';
 
 export {
   MAX_DESCRIPTION_LENGTH,
@@ -120,9 +123,13 @@ function buildPayload(form, status = form.status) {
   };
 }
 
-export function createProductEditVm({ model = sellerProductsModel } = {}) {
+export function createProductEditVm({
+  model = sellerProductsModel,
+  storageModel = imageStorageModel,
+} = {}) {
   let original = emptyForm();
   let lastNonDraftStatus = SELLER_PRODUCT_STATUS.WITHDRAW;
+  const imageWorkflow = createProductImageWorkflow(storageModel);
   const initialDraftState = withDraftState(emptyForm());
   const state = new Observable({
     status: PRODUCT_EDIT_STATUS.LOADING,
@@ -132,6 +139,8 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
     confirmation: null,
     error: null,
     isDirty: false,
+    saveProgress: null,
+    removedImages: [],
     categoryOptions: PRODUCT_CATEGORIES,
     statusOptions: PRODUCT_STATUS_OPTIONS,
     updatedAt: null,
@@ -174,6 +183,7 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
         form: { ...original, images: [...original.images] },
         errors: {},
         isDirty: false,
+        removedImages: [],
         updatedAt: product.updatedAt ?? null,
         formattedUpdatedAt: formatUpdatedAt(product.updatedAt),
         ...draftState,
@@ -249,8 +259,38 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
     };
   }
 
+  function selectImages(files) {
+    const result = imageWorkflow.stage(files, state.value.form.images);
+    if (result.previews.length) addImages(result.previews);
+    setImageError(result.error);
+    return result;
+  }
+
   function removeImage(index) {
+    const source = state.value.form.images[index];
+    imageWorkflow.remove(source);
+    const removedImages = storageModel.isManagedImageUrl(source) || isPersistedImageUrl(source)
+      ? [...state.value.removedImages, { source, index }]
+      : state.value.removedImages;
     updateField('images', state.value.form.images.filter((_, itemIndex) => itemIndex !== index));
+    set({ removedImages });
+  }
+
+  function undoRemoveImage() {
+    if (!state.value.removedImages.length) return false;
+    if (state.value.form.images.length >= MAX_PRODUCT_IMAGES) {
+      setImageError(`Remove another image before restoring. A maximum of ${MAX_PRODUCT_IMAGES} images are allowed.`);
+      return false;
+    }
+
+    const removedImages = [...state.value.removedImages];
+    const restored = removedImages.pop();
+    const images = [...state.value.form.images];
+    images.splice(Math.min(restored.index, images.length), 0, restored.source);
+    updateField('images', images);
+    set({ removedImages });
+    setImageError('');
+    return true;
   }
 
   function moveImage(fromIndex, toIndex) {
@@ -292,19 +332,59 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
   }
 
   async function persist(status) {
-    set({ status: PRODUCT_EDIT_STATUS.SAVING, error: null });
+    set({
+      status: PRODUCT_EDIT_STATUS.SAVING,
+      error: null,
+      saveProgress: 'Preparing product images…',
+    });
     try {
       const draftState = withDraftState(state.value.form);
       const finalStatus = draftState.isDraft
         ? SELLER_PRODUCT_STATUS.DRAFT
         : (status === SELLER_PRODUCT_STATUS.DRAFT ? lastNonDraftStatus : status);
+      const uploadedImages = await imageWorkflow.resolve(
+        state.value.form.images,
+        ({ current, total }) => set({
+          saveProgress: `Uploading image ${current} of ${total}…`,
+        }),
+      );
+      const formWithUrls = { ...state.value.form, images: uploadedImages };
+      set({
+        saveProgress: 'Saving product information…',
+      });
       const updated = await model.update(
         state.value.productId,
-        buildPayload(state.value.form, finalStatus),
+        buildPayload(formWithUrls, finalStatus),
       );
       if (!updated) {
-        set({ status: PRODUCT_EDIT_STATUS.NOT_FOUND, confirmation: null });
+        await imageWorkflow.rollbackUploads();
+        set({
+          status: PRODUCT_EDIT_STATUS.NOT_FOUND,
+          confirmation: null,
+          saveProgress: null,
+        });
         return null;
+      }
+      imageWorkflow.commit();
+      const discardedManagedImages = state.value.removedImages
+        .map(({ source }) => source)
+        .filter((source) => storageModel.isManagedImageUrl(source));
+      if (discardedManagedImages.length) {
+        set({ saveProgress: 'Removing discarded images…' });
+        try {
+          await storageModel.removeImages(discardedManagedImages);
+        } catch (cleanupError) {
+          original = toForm(updated);
+          set({
+            status: PRODUCT_EDIT_STATUS.READY,
+            form: { ...original, images: [...original.images] },
+            confirmation: null,
+            isDirty: true,
+            error: `The product was saved, but discarded images could not be removed: ${cleanupError.message}`,
+            saveProgress: null,
+          });
+          return null;
+        }
       }
       original = toForm(updated);
       const updatedDraftState = withDraftState(original);
@@ -315,12 +395,20 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
         errors: {},
         confirmation: null,
         isDirty: false,
+        removedImages: [],
         updatedAt: updated.updatedAt ?? null,
         formattedUpdatedAt: formatUpdatedAt(updated.updatedAt),
+        saveProgress: null,
         ...updatedDraftState,
       });
       return updated;
     } catch (error) {
+      let cleanupMessage = '';
+      try {
+        await imageWorkflow.rollbackUploads();
+      } catch (cleanupError) {
+        cleanupMessage = ` Newly uploaded images could not be cleaned up: ${cleanupError.message}`;
+      }
       const backendDetails = error?.data?.details ?? error?.data?.Details;
       const mappedErrors = { ...state.value.errors };
       if (Array.isArray(backendDetails)) {
@@ -340,7 +428,8 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
         status: PRODUCT_EDIT_STATUS.READY,
         confirmation: null,
         errors: mappedErrors,
-        error: error?.message || 'The changes could not be saved.',
+        error: `${error?.message || 'The changes could not be saved.'}${cleanupMessage}`,
+        saveProgress: null,
       });
       return null;
     }
@@ -354,7 +443,9 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
     removeCategory,
     addImage,
     addImages,
+    selectImages,
     removeImage,
+    undoRemoveImage,
     moveImage,
     setImageError,
     requestSave,
@@ -362,5 +453,6 @@ export function createProductEditVm({ model = sellerProductsModel } = {}) {
     closeConfirmation,
     confirmSave: () => persist(state.value.form.status),
     confirmWithdraw: () => persist(SELLER_PRODUCT_STATUS.WITHDRAW),
+    dispose: imageWorkflow.dispose,
   };
 }
