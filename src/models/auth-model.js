@@ -9,13 +9,13 @@ export const authModel = {
         const identifier = requiredText(credentials.identifier, 'User or email');
         requiredText(credentials.password, 'Password');
         const name = identifier.includes('@') ? identifier.split('@')[0] : identifier;
-        return { id: 'mock-user', name, role: 'buyer' };
+        return { id: 1, name, role: 'seller' };
     },
 
     register(credentials = {}) {
         const name = requiredText(credentials.name, 'Name');
         requiredText(credentials.email, 'Email');
         requiredText(credentials.password, 'Password');
-        return { id: 'mock-user', name, role: 'buyer' };
+        return { id: 1, name, role: 'seller' };
     },
 };

@@ -6,8 +6,6 @@ import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
 
-import { session } from './viewmodels/session-store.js';
-session.user.set({ id: 1, name: 'Demo', role: 'seller' });
 const cartViewModel = createCartViewModel();
 const { outlet } = createShell(document.querySelector('#app'), {
   badges: { cart: cartViewModel.count },
