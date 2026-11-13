@@ -1,5 +1,5 @@
 import skeletonCss from './product-skeleton.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
 
 const skeletonStyleSheet = new CSSStyleSheet();
 skeletonStyleSheet.replaceSync(skeletonCss);

@@ -1,4 +1,4 @@
-import '../../components/cart/cart-item';
+import './templates/cart-item.js';
 import cartViewCss from './cart-view.css?inline';
 import { formatPrice } from '../../utils/format-price.js';
 
@@ -59,7 +59,7 @@ class CartView extends HTMLElement {
     list.setAttribute('aria-label', 'Selected items');
 
     items.forEach((item) => {
-      const cartItem = document.createElement('cart-item');
+      const cartItem = document.createElement('cart-template');
       cartItem.product = item;
       list.append(cartItem);
     });
@@ -128,4 +128,19 @@ class CartView extends HTMLElement {
 
 }
 
-customElements.define('cart-view', CartView);
+if (!customElements.get('cart-view')) {
+  customElements.define('cart-view', CartView);
+}
+
+export function createCartPage(cartViewModel) {
+  const cartView = document.createElement('cart-view');
+  cartView.addEventListener('cart-action', (event) => {
+    cartViewModel.handleAction(event.detail);
+  });
+  cartViewModel.state.subscribe((cart) => {
+    cartView.cart = cart;
+  });
+  cartView.cart = cartViewModel.state.value;
+
+  return cartView;
+}

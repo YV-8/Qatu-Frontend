@@ -16,7 +16,7 @@ import {
   createProductInput,
   createProductSavingDialog,
   createProductSection,
-} from '../../components/product-form/product-form-template.js';
+} from './templates/product-form-template.js';
 
 const icon = (path, size = 20) => `
   <svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor"

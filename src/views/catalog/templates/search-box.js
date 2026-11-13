@@ -1,6 +1,6 @@
 import searchBoxCss from './search-box.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
-import { validateSearch, isSearchRejected, SEARCH_MAX_LENGTH, } from '../../utils/search-query.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
+import { validateSearch, isSearchRejected, SEARCH_MAX_LENGTH, } from '../../../utils/search-query.js';
 
 const searchBoxStyleSheet = new CSSStyleSheet();
 searchBoxStyleSheet.replaceSync(searchBoxCss);

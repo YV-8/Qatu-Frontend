@@ -1,14 +1,14 @@
 import './product-detail-view.css';
-import { createBreadcrumbs } from '../../components/breadcrumbs/breadcrumbs.js';
-import { createImageGallery } from '../../components/image-gallery/image-gallery.js';
-import { createAvailabilityBadge } from '../../components/badge/badge.js';
-import { createRating } from '../../components/rating/rating.js';
+import { createBreadcrumbs } from './templates/breadcrumbs.js';
+import { createImageGallery } from './templates/image-gallery.js';
+import { createAvailabilityBadge } from './templates/badge.js';
+import { createRating } from './templates/rating.js';
 import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
-import '../../components/add-to-cart-button/add-to-cart-button.js';
-import '../../components/quantity-stepper/quantity-stepper.js';
+import './templates/add-to-cart-button.js';
+import './templates/quantity-stepper.js';
 import { createRelatedProductsVm } from '../../viewmodels/related-products-vm.js';
-import { renderRelatedProducts } from '../../components/related-products/related-products.js';
+import { renderRelatedProducts } from './templates/related-products.js';
 
 /** Devuelve nombres de categoría para un valor individual o un arreglo. */
 function categoryNamesOf(category) {

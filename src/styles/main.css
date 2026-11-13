@@ -170,6 +170,7 @@
 
   /* ---------- Layout ---------- */
   --container-max: 1200px;
+  --auth-card-max-width: 25rem;
   --header-height: 64px;
 
   /* Capas */
@@ -225,7 +226,7 @@ body {
 
 .app-content {
   min-width: 0;
-  padding: var(--space-6);
+  padding: var(--space-4);
 }
 .navbar:not(:defined) {
   display: block;

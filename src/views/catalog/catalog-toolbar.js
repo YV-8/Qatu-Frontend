@@ -1,9 +1,9 @@
 import './catalog-toolbar.css';
-import '../../components/search-box/search-box.js';
-import '../../components/filter-select/fiter-select.js';
-import '../../components/sort-select/sort-select.js';
-import '../../components/category-filter/category-filter.js';
-import '../../components/price-filter/price-filter.js';
+import './templates/search-box.js';
+import './templates/fiter-select.js';
+import './templates/sort-select.js';
+import './templates/category-filter.js';
+import './templates/price-filter.js';
 import { SORT_OPTIONS } from '../../models/product-sort-options.js';
 
 export function createCatalogToolbar(

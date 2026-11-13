@@ -39,7 +39,7 @@ class QatuSidebar extends HTMLElement {
 
     const icon = document.createElement('span');
     icon.className = 'icon';
-    icon.innerHTML = ICONS[item.id] ?? '';   // SVG fijo escrito en el código, no viene de la API
+    icon.innerHTML = ICONS[item.id] ?? '';
 
     const label = document.createElement('span');
     label.className = 'label';

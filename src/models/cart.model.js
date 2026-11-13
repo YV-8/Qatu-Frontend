@@ -4,11 +4,16 @@ import { readStorage, writeStorage } from '../utils/local-storage.js';
  * Convierte un producto del catálogo en un elemento del carrito.
  * Guarda solo los datos que el carrito necesita.
  */
+function toCategoryNames(product) {
+  if (Array.isArray(product.categories)) return product.categories;
+  return [product.category].flat().filter(Boolean).map((c) => c.name ?? c);
+}
+
 function toCartItem(product, quantity = 1) {
   return {
     id: product.id,
     name: product.name,
-    details: product.details ?? product.description ?? null, // CAMBIO: acepta "description"
+    categories: toCategoryNames(product),
     price: Number(product.price) || 0,
     stock: product.stock ?? null,
     quantity: Math.max(1, quantity),

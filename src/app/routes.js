@@ -4,10 +4,9 @@ import { renderCatalog } from '../views/catalog/catalog-view.js';
 import { renderProductDetail } from '../views/product-detail/product-detail-view.js';
 import { renderNotFound } from '../views/not-found/not-found-view.js';
 import { renderPlaceholderView } from '../views/placeholder/placeholder-view.js';
-import '../components/cart/cart-item.js';
 import '../views/cart/cart-view.js';
-import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmation-vm.js';
 import '../views/purchase-confirmation/purchase-confirmation-view.js';
+import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmation-vm.js';
 import { createAddToCart } from './cart-actions.js';
 import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
 import { createSellerProductsVm } from '../viewmodels/seller-products-vm.js';
@@ -16,23 +15,14 @@ import { createProductEditVm } from '../viewmodels/product-edit-vm.js';
 import { renderProductEdit } from '../views/product-edit/product-edit-view.js';
 import { createProductCreateVm } from '../viewmodels/product-create-vm.js';
 import { renderProductCreate } from '../views/product-create/product-create-view.js';
-
-/** conserve the cart page future local store */
-function createCartPage(cartViewModel) {
-    const cartView = document.createElement('cart-view');
-    cartView.addEventListener('cart-action', (event) => {
-        cartViewModel.handleAction(event.detail);
-    });
-    cartViewModel.state.subscribe((cart) => {
-        cartView.cart = cart;
-    });
-    cartView.cart = cartViewModel.state.value;
-
-    return cartView;
-}
+import { createCartPage } from '../views/cart/cart-view.js';
+import { createAuthVm } from '../viewmodels/auth-vm.js';
+import { createLoginPage } from '../views/login/login.js';
+import { createRegisterPage } from '../views/register/register.js';
 
 export function createRoutes({ mounter, navigate, cartViewModel }) {
     const cartPage = createCartPage(cartViewModel);
+    const authVm = createAuthVm();
     const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
     const addToCart = createAddToCart({ cartViewModel, navigate });
 
@@ -182,8 +172,14 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         '/notifications': placeholderPage('Notifications'),
         '/statistics': placeholderPage('Statistics'),
         '/orders': placeholderPage('Purchase history'),
-        '/login': placeholderPage('Log in'),
-        '/signup': placeholderPage('Sign up'),
+        '/login': () => {
+            mounter.clear();
+            return createLoginPage(authVm, navigate);
+        },
+        '/signup': () => {
+            mounter.clear();
+            return createRegisterPage(authVm, navigate);
+        },
 
         '/404': () =>
             mounter.mount((root) => {

@@ -21,6 +21,7 @@ const TEMPLATE = `
       <button type="button" class="navbar__profile" id="profile" aria-label="Perfil" disabled>
         ${ICON_USER}
       </button>
+      <a href="#" class="btn" id="logout" hidden>Log out</a>
     </div>
   </header>`;
 
@@ -28,6 +29,7 @@ class QatuNavbar extends HTMLElement {
   #login;
   #signup;
   #profile;
+  #logout;
   #account = { isAuthenticated: false, userName: null };
 
   constructor() {
@@ -39,6 +41,12 @@ class QatuNavbar extends HTMLElement {
     this.#login = this.shadowRoot.querySelector('#login');
     this.#signup = this.shadowRoot.querySelector('#signup');
     this.#profile = this.shadowRoot.querySelector('#profile');
+    this.#logout = this.shadowRoot.querySelector('#logout');
+
+    this.#logout.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.dispatchEvent(new CustomEvent('logout'));
+    });
 
     this.#apply();
   }
@@ -58,6 +66,7 @@ class QatuNavbar extends HTMLElement {
     this.#login.hidden = isAuthenticated;
     this.#signup.hidden = isAuthenticated;
     this.#profile.disabled = !isAuthenticated;
+    this.#logout.hidden = !isAuthenticated;
     this.#profile.title = isAuthenticated
       ? (userName ?? 'Mi perfil')
       : 'Inicia sesión para ver tu perfil';

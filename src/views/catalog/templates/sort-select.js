@@ -1,6 +1,6 @@
 import sortSelectCss from './sort-select.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
-import { CATALOG_SORT_OPTIONS } from '../../models/product-sort-options.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
+import { CATALOG_SORT_OPTIONS } from '../../../models/product-sort-options.js';
 
 const sortSelectStyleSheet = new CSSStyleSheet();
 sortSelectStyleSheet.replaceSync(sortSelectCss);

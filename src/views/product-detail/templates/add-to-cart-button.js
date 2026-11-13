@@ -1,5 +1,5 @@
 import addToCartCss from './add-to-cart-button.css?inline';
-import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { shadowBaseSheet } from '../../../styles/shadow-base.js';
 
 const addToCartStyleSheet = new CSSStyleSheet();
 addToCartStyleSheet.replaceSync(addToCartCss);
