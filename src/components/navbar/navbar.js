@@ -73,7 +73,6 @@ class QatuNavbar extends HTMLElement {
     this.#logout.hidden = !isAuthenticated;
     this.#role.hidden = !isAuthenticated;
     this.#role.textContent = ROLE_LABELS[role] ?? role ?? '';
-    this.shadowRoot.querySelector('.navbar').dataset.role = role ?? '';
     this.#profile.title = isAuthenticated
       ? (userName ?? 'Mi perfil')
       : 'Inicia sesión para ver tu perfil';

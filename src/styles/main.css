@@ -13,8 +13,8 @@
   --side-var: #a8645aa9;
   --adobe-rose: #a8645a;
   --adobe-rose-dark: #8c4f46;
-  --color-cart: var(--adobe-rose);
-  --color-cart-hover: var(--adobe-rose-dark);
+  --color-cart: var(--role-color);
+  --color-cart-hover: var(--role-color-hover);
 
   --black: var(--charcoal-black);
   --white: #ffffff;
@@ -65,6 +65,11 @@
   --qatu-charcoal: var(--charcoal-black);
   --qatu-muted: var(--gray-600);
 
+  /* El tema de invitado comparte la paleta del comprador. */
+  --role-color: #a96559;
+  --role-color-hover: #925448;
+  --role-color-soft: #f3dfda;
+
   /* ---------- Tokens semánticos (los que se usan en los componentes) ---------- */
 
   /* Background */
@@ -80,20 +85,20 @@
   --color-text-muted: var(--qatu-muted);
   --color-text-subtle: var(--qatu-muted);
   --color-text-inverse: var(--white);
-  --color-link: var(--qatu-red);
-  --color-link-hover: var(--qatu-red-hover);
+  --color-link: var(--role-color);
+  --color-link-hover: var(--role-color-hover);
 
   /* Bordes */
   --color-border: var(--qatu-border);
-  --color-border-strong: var(--qatu-terracotta);
+  --color-border-strong: var(--role-color);
 
   /* accions */
-  --color-primary: var(--qatu-red);
-  --color-primary-hover: var(--qatu-red-hover);
-  --color-primary-soft: var(--qatu-cream-muted);
-  --color-secondary: var(--qatu-terracotta);
-  --color-secondary-hover: var(--qatu-terracotta-hover);
-  --color-secondary-soft: var(--qatu-cream-muted);
+  --color-primary: var(--role-color);
+  --color-primary-hover: var(--role-color-hover);
+  --color-primary-soft: var(--role-color-soft);
+  --color-secondary: var(--role-color);
+  --color-secondary-hover: var(--role-color-hover);
+  --color-secondary-soft: var(--role-color-soft);
 
   /* Feedback */
   --color-success: var(--qatu-green);
@@ -109,7 +114,7 @@
   /* Interactions */
   --color-disabled-bg: var(--qatu-cream-muted);
   --color-disabled-text: var(--qatu-muted);
-  --color-focus-ring: var(--qatu-terracotta);
+  --color-focus-ring: var(--role-color);
 
   /* ---------- Typography ---------- */
   --font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -182,6 +187,18 @@
   /* Animaciones */
   --transition-fast: 120ms ease;
   --transition: 200ms ease;
+}
+
+:root[data-role="seller"] {
+  --role-color: #315f43;
+  --role-color-hover: #264b35;
+  --role-color-soft: #dcebe1;
+}
+
+:root[data-role="admin"] {
+  --role-color: #5b477e;
+  --role-color-hover: #463660;
+  --role-color-soft: #e9e2f1;
 }
 
 /* base reset */

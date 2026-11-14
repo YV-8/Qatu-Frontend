@@ -18,7 +18,7 @@ export const ROLE_LABELS = Object.freeze({
 
 export const ROUTE_ROLES = Object.freeze({
     '/dashboard': Object.values(USER_ROLES),
-    '/cart': [USER_ROLES.BUYER],
+    '/cart': [USER_ROLES.BUYER, USER_ROLES.SELLER],
     '/checkout': [USER_ROLES.BUYER],
     '/orders': [USER_ROLES.BUYER],
     '/seller/products': [USER_ROLES.SELLER],

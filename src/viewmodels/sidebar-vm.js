@@ -1,6 +1,6 @@
 import { Observable } from '../core/observable.js';
 import { NAV_ITEMS } from '../config/navigation.js';
-import { ROLE_HOME } from '../config/roles.js';
+import { ROLE_HOME, USER_ROLES } from '../config/roles.js';
 import { session } from './session-store.js';
 
 function isActive(item, path) {
@@ -13,12 +13,12 @@ export function createSidebarVm({ badges = {} } = {}) {
 
     function compute() {
         const user = session.user.value;
+        const role = user?.role ?? USER_ROLES.BUYER;
 
         const items = NAV_ITEMS
             .filter((item) =>
                 !item.roles
-                || item.roles.includes(user?.role)
-                || (!user && item.id === 'dashboard'))
+                || item.roles.includes(role))
             .map((item) => {
                 const badgeSource = item.badge ? badges[item.badge] : null;
                 const href = item.id !== 'dashboard'
@@ -29,8 +29,10 @@ export function createSidebarVm({ badges = {} } = {}) {
 
                 return {
                     id: item.id,
+                    icon: item.icon,
                     label: item.label,
                     href,
+                    locked: Boolean(item.requiresAuth && !user),
                     active: isActive({ ...item, href }, path),
                     badge: !badgeSource ? 0 : badgeSource.value,
                 };

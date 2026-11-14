@@ -5,7 +5,6 @@ export class Router {
 		// Optional policy hook: receives { meta, path } and returns a redirect
 		// path (e.g. '/login') or null to allow the render.
 		this.guard = guard;
-	}
 		this.handleClick = this.handleClick.bind(this);
 		this.handlePopState = this.handlePopState.bind(this);
 	}

@@ -1,7 +1,6 @@
 import sidebarCss from './sidebar.css?inline';
 import { shadowBaseSheet } from '../../styles/shadow-base.js';
 import { ICONS } from './icons.js';
-import { session } from '../../viewmodels/session-store.js';
 
 const sidebarStyleSheet = new CSSStyleSheet();
 sidebarStyleSheet.replaceSync(sidebarCss);
@@ -31,7 +30,6 @@ class QatuSidebar extends HTMLElement {
   }
 
   #render() {
-    this.#nav.dataset.role = session.user.value?.role ?? '';
     this.#nav.replaceChildren(...this.#items.map((item) => this.#createLink(item)));
   }
 
@@ -41,7 +39,7 @@ class QatuSidebar extends HTMLElement {
 
     const icon = document.createElement('span');
     icon.className = 'icon';
-    icon.innerHTML = ICONS[item.id] ?? '';
+    icon.innerHTML = ICONS[item.icon ?? item.id] ?? '';
 
     const label = document.createElement('span');
     label.className = 'label';

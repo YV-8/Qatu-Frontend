@@ -10,4 +10,6 @@ export const ICONS = {
     notifications: svg('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>'),
     statistics: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
     history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
+    'seller-requests': svg('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10l1.5 1.5L14 8M9 16h6"/>'),
+    users: svg('<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M17 14a5 5 0 0 1 4 5v1"/>'),
 };
