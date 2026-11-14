@@ -11,9 +11,9 @@ export const ROLE_HOME = Object.freeze({
 });
 
 export const ROLE_LABELS = Object.freeze({
-    [USER_ROLES.BUYER]: 'Comprador',
-    [USER_ROLES.SELLER]: 'Vendedor',
-    [USER_ROLES.ADMIN]: 'Administrador',
+    [USER_ROLES.BUYER]: 'Buyer',
+    [USER_ROLES.SELLER]: 'Seller',
+    [USER_ROLES.ADMIN]: 'Admin',
 });
 
 export const ROUTE_ROLES = Object.freeze({

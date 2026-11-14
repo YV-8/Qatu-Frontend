@@ -33,7 +33,7 @@ class LoginView extends HTMLElement {
         identifier.name = 'identifier';
         identifier.type = 'text';
         identifier.autocomplete = 'username';
-        identifier.placeholder = 'alejandra@qatu.example.com';
+        identifier.placeholder = 'email@qatu.example.com';
         identifier.required = true;
         const passwordLabel = document.createElement('label');
         passwordLabel.htmlFor = 'login-password';

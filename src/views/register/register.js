@@ -33,7 +33,7 @@ class RegisterView extends HTMLElement {
         nameInput.name = 'name';
         nameInput.type = 'text';
         nameInput.autocomplete = 'name';
-        nameInput.placeholder = 'Alejandra Lopez';
+        nameInput.placeholder = 'Jonh Doe';
         nameInput.required = true;
         const emailLabel = document.createElement('label');
         emailLabel.htmlFor = 'register-email';
@@ -43,7 +43,7 @@ class RegisterView extends HTMLElement {
         email.name = 'email';
         email.type = 'email';
         email.autocomplete = 'email';
-        email.placeholder = 'alejandra@qatu.example.com';
+        email.placeholder = 'email@qatu.example.com';
         email.required = true;
         const passwordLabel = document.createElement('label');
         passwordLabel.htmlFor = 'register-password';
