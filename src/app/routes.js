@@ -19,6 +19,16 @@ import { createCartPage } from '../views/cart/cart-view.js';
 import { createAuthVm } from '../viewmodels/auth-vm.js';
 import { createLoginPage } from '../views/login/login.js';
 import { createRegisterPage } from '../views/register/register.js';
+import { createAdminDashboardVm } from '../viewmodels/admin-dashboard-vm.js';
+import { createAdminSellerRequestsVm } from '../viewmodels/admin-seller-requests-vm.js';
+import { createAdminUsersVm } from '../viewmodels/admin-users-vm.js';
+import { renderAdminDashboard } from '../views/admin/admin-dashboard-view.js';
+import { renderAdminSellerRequests } from '../views/admin/admin-seller-requests-view.js';
+import { renderAdminUsers } from '../views/admin/admin-users-view.js';
+
+// Route metadata consumed by the router guard (S1): session + admin role.
+const ADMIN_META = Object.freeze({ requiresAuth: true, roles: ['admin'] });
+const adminRoute = (handler) => ({ meta: ADMIN_META, handler });
 
 export function createRoutes({ mounter, navigate, cartViewModel }) {
     const cartPage = createCartPage(cartViewModel);
@@ -169,6 +179,35 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                 return disposeView;
             });
         },
+
+        // Admin workspace (FE-US-20). Guarded by ADMIN_META: no session ->
+        // /login, non-admin -> home.
+        '/admin': adminRoute(() => {
+            const viewModel = createAdminDashboardVm();
+            return mounter.mount((root) => {
+                const dispose = renderAdminDashboard(root, viewModel);
+                viewModel.load();
+                return dispose;
+            });
+        }),
+
+        '/admin/seller-requests': adminRoute(() => {
+            const viewModel = createAdminSellerRequestsVm();
+            return mounter.mount((root) => {
+                const dispose = renderAdminSellerRequests(root, viewModel);
+                viewModel.load();
+                return dispose;
+            });
+        }),
+
+        '/admin/users': adminRoute(() => {
+            const viewModel = createAdminUsersVm();
+            return mounter.mount((root) => {
+                const dispose = renderAdminUsers(root, viewModel);
+                viewModel.load();
+                return dispose;
+            });
+        }),
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
         '/chat': placeholderPage('Chat'),
