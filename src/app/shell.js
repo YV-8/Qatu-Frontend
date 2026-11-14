@@ -28,7 +28,7 @@ export function createShell(app, { badges = {}, navigate } = {}) {
     navbarVm.state.subscribe(updateAccount);
 
     navbar.addEventListener('logout', () => {
-        // Real logout: clears the JWT, the persisted session and the UI state.
+        // Clear the in-memory session and UI state.
         clearSession();
         navigate?.('/login');
     });

@@ -5,9 +5,13 @@ import { createViewMounter } from './core/view-mounter.js';
 import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
+<<<<<<< HEAD
 import { session, restoreSession } from './viewmodels/session-store.js';
 import { authModel } from './models/auth-model.js';
 import { setImageStorageAccessTokenProvider } from './models/image-storage-model.js';
+=======
+import { session, clearLegacySession } from './viewmodels/session-store.js';
+>>>>>>> c0b2346 (feat: update session management to clear legacy sessions and improve user state handling)
 
 /**
  * Route policy (S1): routes with meta require a session, and `roles`
@@ -22,16 +26,35 @@ function routeGuard({ meta }) {
     return null;
 }
 
+<<<<<<< HEAD
 setImageStorageAccessTokenProvider(() => '<Token access>');
+=======
+/**
+ * Section Hardcode (temporary POC: image uploads only).
+ * The API auth token is NOT hardcoded here — session-store registers the
+ * real JWT provider, and a fake one would override it on every request.
+ */
+import {
+  setImageStorageAccessTokenProvider,
+} from './models/image-storage-model.js';
+const TEMP_ACCESS_TOKEN = '<Token access>';
+
+const tokenProvider = () => TEMP_ACCESS_TOKEN;
+
+setImageStorageAccessTokenProvider(tokenProvider);
+/**
+ * End Section Hardcode
+ */
+
+clearLegacySession();
+
+>>>>>>> c0b2346 (feat: update session management to clear legacy sessions and improve user state handling)
 const cartViewModel = createCartViewModel();
 const { outlet } = createShell(document.querySelector('#app'), {
   badges: { cart: cartViewModel.count },
   navigate: (url) => router.navigate(url),
 });
 const mounter = createViewMounter();
-
-// Restore the saved JWT before the first route so the guard sees the role.
-restoreSession();
 
 const router = new Router(
   createRoutes({ mounter, navigate: (url) => router.navigate(url), cartViewModel }),
@@ -48,9 +71,6 @@ session.user.subscribe((user) => {
 });
 
 router.start();
-
-// Async hydration: GET /me validates the stored token (401 clears the session).
-authModel.hydrate();
 
 if (env.debug) {
   console.log('[Qatu] env loaded:', env.appEnv);

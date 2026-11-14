@@ -1,5 +1,5 @@
 import { http } from '../core/http-client.js';
-import { setSession, clearSession, getAuthToken, session } from '../viewmodels/session-store.js';
+import { setSession, clearSession, getAuthToken, getUser } from '../viewmodels/session-store.js';
 import { USER_ROLES } from '../config/roles.js';
 
 export const DEMO_ACCOUNTS = Object.freeze([
@@ -56,7 +56,7 @@ function toAuthError(error) {
 export const authModel = {
     /**
      * Login real: POST /auth/login { email, password } -> { token, user }.
-     * Persiste la sesión (JWT en localStorage + token para el interceptor).
+     * Mantiene el usuario y el JWT en memoria durante la sesión.
      * @returns {Promise<Object>} El usuario de la respuesta.
      */
     async login(credentials = {}) {
@@ -76,8 +76,7 @@ export const authModel = {
             throw new Error('Login failed: the server response was incomplete.');
         }
 
-        setSession({ token, user });
-        return user;
+        return setSession({ token, user });
     },
 
     /**
@@ -92,28 +91,30 @@ export const authModel = {
     },
 
     /**
-     * Hidratación de sesión al arrancar: GET /me con el Bearer guardado.
-     * 401 -> limpia la sesión; sin red o error de servidor -> conserva la sesión cacheada.
+     * Actualiza el usuario en memoria con GET /me.
+     * 401 -> limpia la sesión; sin red o error de servidor -> conserva la sesión actual.
      */
     async hydrate() {
-        if (!getAuthToken()) return null;
+        const current = getUser();
+        const token = getAuthToken();
+        if (!token) return null;
         try {
             const me = await http.get('/me');
-            const current = session.user.value ?? {};
+            if (getUser() !== current) return getUser();
             const user = {
                 ...current,
                 id: me?.userId ?? current.id,
                 name: me?.displayName ?? current.name,
                 role: me?.role ?? current.role,
             };
-            setSession({ token: getAuthToken(), user });
-            return user;
+            return setSession({ token, user });
         } catch (error) {
+            if (getUser() !== current) return getUser();
             if (error?.status === 401) {
                 clearSession();
                 return null;
             }
-            return session.user.value;
+            return getUser();
         }
     },
 };
