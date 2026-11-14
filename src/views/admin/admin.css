@@ -1,0 +1,328 @@
+/* Admin workspace (FE-US-20): shared styles for dashboard, seller requests
+   and manage users. Uses the design tokens from styles/main.css. */
+
+.admin {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: var(--space-4) 0 var(--space-12);
+}
+
+.admin__header {
+  margin-bottom: var(--space-5);
+}
+
+.admin__eyebrow {
+  margin-bottom: var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.admin h1 {
+  font-size: clamp(var(--text-3xl), 4vw, var(--text-4xl));
+}
+
+.admin__intro {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+/* Section tabs (Dashboard · Seller requests · Manage users) */
+.admin__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.admin__tab {
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.admin__tab:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.admin__tab.is-active {
+  color: var(--color-text);
+  border-bottom-color: var(--color-primary);
+}
+
+/* Metric cards (S4) */
+.admin__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.admin__metric {
+  position: relative;
+  display: flex;
+  min-height: 92px;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin__metric::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--color-primary);
+  content: '';
+}
+
+.admin__metric p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.admin__metric strong {
+  font-size: var(--text-3xl);
+  line-height: 1;
+}
+
+/* Toolbar: filters right-aligned like the seller products view */
+.admin__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.admin__count {
+  margin-right: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Error banner (list load or role change failures) */
+.admin__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-hover);
+  font-size: var(--text-sm);
+}
+
+.admin__error button {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-danger);
+  color: var(--color-text-inverse);
+  font-weight: var(--weight-semibold);
+}
+
+/* Tables (S2 / S3) */
+.admin-table-wrap {
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.admin-table th,
+.admin-table td {
+  padding: var(--space-4) var(--space-5);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin-table th {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.admin-table tbody tr + tr td {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.admin-table tbody tr:hover {
+  background: var(--color-surface-alt);
+}
+
+.admin-table__name {
+  font-weight: var(--weight-semibold);
+}
+
+/* Per-row role control (S3) */
+.admin-role-select {
+  min-width: 132px;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-role-select:hover:not(:disabled) {
+  border-color: var(--color-secondary-hover);
+  box-shadow: var(--shadow-md);
+}
+
+.admin-role-select:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.admin-row-status {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  margin-left: var(--space-2);
+}
+
+/* Loading skeletons */
+.admin__skeleton-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.admin__skeleton-row,
+.admin__skeleton-card {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, var(--color-surface-alt), var(--color-surface), var(--color-surface-alt));
+  background-size: 200% 100%;
+  animation: admin-pulse 1.3s ease-in-out infinite;
+}
+
+.admin__skeleton-row {
+  height: 56px;
+  border: var(--border-width) solid var(--color-border);
+}
+
+.admin__skeleton-card {
+  min-height: 92px;
+}
+
+@keyframes admin-pulse {
+  to { background-position: -200% 0; }
+}
+
+/* Empty state */
+.admin__empty {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-12) var(--space-5);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.admin__empty h2 {
+  font-size: var(--text-xl);
+}
+
+.admin__empty p {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.admin__empty button {
+  margin-top: var(--space-5);
+  min-height: 42px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-secondary);
+  border-radius: var(--radius-md);
+  background: var(--color-secondary);
+  color: var(--color-text-inverse);
+  font-weight: var(--weight-semibold);
+}
+
+.admin__empty button:hover {
+  background: var(--color-secondary-hover);
+}
+
+.admin__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .admin__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .admin {
+    padding-top: 0;
+  }
+
+  .admin__metrics {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .admin__metric {
+    min-height: 64px;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .admin__metric strong {
+    font-size: var(--text-2xl);
+  }
+
+  .admin__toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin__count {
+    margin-right: 0;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: var(--space-3) var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin__skeleton-row,
+  .admin__skeleton-card {
+    animation: none;
+  }
+}
