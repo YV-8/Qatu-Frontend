@@ -1,6 +1,7 @@
 import { Observable } from '../core/observable.js';
 import { setAuthTokenProvider } from '../core/http-client.js';
 import { removeStorage } from '../utils/local-storage.js';
+import { USER_ROLES } from '../config/roles.js';
 
 const LEGACY_STORAGE_KEY = 'qatu:session';
 
@@ -13,6 +14,10 @@ export function getUser() {
 
 export function getAuthToken() {
     return getUser()?.token ?? null;
+}
+
+export function getBuyerAuthToken() {
+    return getUser()?.role === USER_ROLES.SELLER ? getAuthToken() : null;
 }
 
 export function setSession({ token, user } = {}) {

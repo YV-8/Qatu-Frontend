@@ -21,7 +21,7 @@ after(() => vite.close());
 const { http } = await vite.ssrLoadModule('/src/core/http-client.js');
 const { authModel } = await vite.ssrLoadModule('/src/models/auth-model.js');
 const { createAuthVm } = await vite.ssrLoadModule('/src/viewmodels/auth-vm.js');
-const { session, getUser, getAuthToken, clearSession, clearLegacySession } =
+const { session, getUser, getAuthToken, getBuyerAuthToken, setSession, clearSession, clearLegacySession } =
     await vite.ssrLoadModule('/src/viewmodels/session-store.js');
 
 test('el login conserva usuario y token solo en memoria y limpia la sesión anterior', async (t) => {
@@ -55,6 +55,20 @@ test('el login conserva usuario y token solo en memoria y limpia la sesión ante
     clearSession();
     assert.equal(getUser(), null);
     assert.equal(getAuthToken(), null);
+});
+
+test('el proveedor de imágenes solo devuelve el token de un comprador', (t) => {
+    t.after(clearSession);
+    assert.equal(getBuyerAuthToken(), null);
+
+    setSession({ token: 'buyer-token', user: { role: 'buyer' } });
+    assert.equal(getBuyerAuthToken(), 'buyer-token');
+    setSession({ token: 'seller-token', user: { role: 'seller' } });
+    assert.equal(getBuyerAuthToken(), null);
+    setSession({ token: 'admin-token', user: { role: 'admin' } });
+    assert.equal(getBuyerAuthToken(), null);
+    clearSession();
+    assert.equal(getBuyerAuthToken(), null);
 });
 
 test('una respuesta de hidratación pendiente no restaura la sesión tras cerrar sesión', async (t) => {

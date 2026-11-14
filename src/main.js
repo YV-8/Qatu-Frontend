@@ -5,7 +5,7 @@ import { createViewMounter } from './core/view-mounter.js';
 import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
-import { session, clearLegacySession } from './viewmodels/session-store.js';
+import { session, clearLegacySession, getBuyerAuthToken } from './viewmodels/session-store.js';
 import { setImageStorageAccessTokenProvider } from './models/image-storage-model.js';
 
 /**
@@ -21,7 +21,7 @@ function routeGuard({ meta }) {
     return null;
 }
 
-setImageStorageAccessTokenProvider(() => '<Token access>');
+setImageStorageAccessTokenProvider(getBuyerAuthToken);
 clearLegacySession();
 
 const cartViewModel = createCartViewModel();
