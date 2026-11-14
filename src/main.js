@@ -21,6 +21,23 @@ function routeGuard({ meta }) {
     return null;
 }
 
+/**
+ * Section Hardcode (temporary POC: image uploads only).
+ * The API auth token is NOT hardcoded here — session-store registers the
+ * real JWT provider, and a fake one would override it on every request.
+ */
+import {
+  setImageStorageAccessTokenProvider,
+} from './models/image-storage-model.js';
+const TEMP_ACCESS_TOKEN = '<Token access>';
+
+const tokenProvider = () => TEMP_ACCESS_TOKEN;
+
+setImageStorageAccessTokenProvider(tokenProvider);
+/**
+ * End Section Hardcode
+ */
+
 const cartViewModel = createCartViewModel();
 const { outlet } = createShell(document.querySelector('#app'), {
   badges: { cart: cartViewModel.count },

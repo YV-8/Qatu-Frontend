@@ -16,6 +16,8 @@ import {
   validateProductForm,
   withDraftState,
 } from '../utils/product-validation.js';
+import { createProductImageWorkflow } from './product-image-workflow.js';
+import { imageStorageModel } from '../models/image-storage-model.js';
 
 export { MAX_DESCRIPTION_LENGTH, MAX_PRODUCT_CATEGORIES };
 
@@ -48,10 +50,14 @@ function buildPayload(form, status = form.status) {
   };
 }
 
-export function createProductCreateVm({ model = sellerProductsModel } = {}) {
+export function createProductCreateVm({
+  model = sellerProductsModel,
+  storageModel = imageStorageModel,
+} = {}) {
   const initialForm = emptyForm();
   const initialDraftState = withDraftState(initialForm);
   let manualWithdraw = false;
+  const imageWorkflow = createProductImageWorkflow(storageModel);
 
   const state = new Observable({
     status: PRODUCT_CREATE_STATUS.READY,
@@ -60,6 +66,7 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
     confirmation: null,
     error: null,
     isDirty: false,
+    saveProgress: null,
     categoryOptions: PRODUCT_CATEGORIES,
     statusOptions: PRODUCT_STATUS_OPTIONS,
     ...initialDraftState,
@@ -158,7 +165,15 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
     };
   }
 
+  function selectImages(files) {
+    const result = imageWorkflow.stage(files, state.value.form.images);
+    if (result.previews.length) addImages(result.previews);
+    setImageError(result.error);
+    return result;
+  }
+
   function removeImage(index) {
+    imageWorkflow.remove(state.value.form.images[index]);
     updateField('images', state.value.form.images.filter((_, itemIndex) => itemIndex !== index));
   }
 
@@ -207,22 +222,46 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
   }
 
   async function persist(requestedStatus) {
-    set({ status: PRODUCT_CREATE_STATUS.SAVING, error: null });
+    set({
+      status: PRODUCT_CREATE_STATUS.SAVING,
+      error: null,
+      saveProgress: 'Preparing product images…',
+    });
     try {
       const draftState = withDraftState(state.value.form);
       const finalStatus = requestedStatus === SELLER_PRODUCT_STATUS.WITHDRAW
         ? SELLER_PRODUCT_STATUS.WITHDRAW
         : (draftState.isDraft ? SELLER_PRODUCT_STATUS.DRAFT : SELLER_PRODUCT_STATUS.PUBLISHED);
 
-      const created = await model.create(buildPayload(state.value.form, finalStatus));
+      const uploadedImages = await imageWorkflow.resolve(
+        state.value.form.images,
+        ({ current, total }) => set({
+          saveProgress: `Uploading image ${current} of ${total}…`,
+        }),
+      );
+      const formWithUrls = { ...state.value.form, images: uploadedImages };
+      set({
+        saveProgress: 'Saving product information…',
+      });
+
+      const created = await model.create(buildPayload(formWithUrls, finalStatus));
+      imageWorkflow.commit();
       set({
         status: PRODUCT_CREATE_STATUS.SAVED,
+        form: formWithUrls,
         errors: {},
         confirmation: null,
         isDirty: false,
+        saveProgress: null,
       });
       return created;
     } catch (error) {
+      let cleanupMessage = '';
+      try {
+        await imageWorkflow.rollbackUploads();
+      } catch (cleanupError) {
+        cleanupMessage = ` Uploaded images could not be cleaned up: ${cleanupError.message}`;
+      }
       const backendDetails =
         error?.data?.details
         ?? error?.data?.Details
@@ -261,7 +300,8 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
         status: PRODUCT_CREATE_STATUS.READY,
         confirmation: null,
         errors: mappedErrors,
-        error: error?.message || 'The product could not be created.',
+        error: `${error?.message || 'The product could not be created.'}${cleanupMessage}`,
+        saveProgress: null,
       });
       return null;
     }
@@ -274,6 +314,7 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
     removeCategory,
     addImage,
     addImages,
+    selectImages,
     removeImage,
     moveImage,
     setImageError,
@@ -282,5 +323,6 @@ export function createProductCreateVm({ model = sellerProductsModel } = {}) {
     closeConfirmation,
     confirmSave: () => persist(state.value.form.status),
     confirmWithdraw: () => persist(SELLER_PRODUCT_STATUS.WITHDRAW),
+    dispose: imageWorkflow.dispose,
   };
 }

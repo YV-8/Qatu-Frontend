@@ -56,3 +56,36 @@ export function createProductSection(step, title, description) {
   section.append(heading);
   return section;
 }
+
+export function createProductSavingDialog(message) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'product-edit__backdrop';
+  backdrop.dataset.saving = '';
+
+  const dialog = document.createElement('section');
+  dialog.className = 'product-edit__dialog product-edit__saving-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'product-saving-title');
+  dialog.setAttribute('aria-describedby', 'product-saving-message');
+
+  const spinner = document.createElement('span');
+  spinner.className = 'product-edit__saving-spinner';
+  spinner.setAttribute('aria-hidden', 'true');
+
+  const title = document.createElement('h2');
+  title.id = 'product-saving-title';
+  title.textContent = 'Saving product';
+
+  const description = document.createElement('p');
+  description.id = 'product-saving-message';
+  description.setAttribute('aria-live', 'polite');
+  description.textContent = message || 'Please wait…';
+
+  const help = document.createElement('small');
+  help.textContent = 'Do not close this page while the operation finishes.';
+
+  dialog.append(spinner, title, description, help);
+  backdrop.append(dialog);
+  return backdrop;
+}

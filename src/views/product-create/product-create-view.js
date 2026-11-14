@@ -14,6 +14,7 @@ import {
   createProductFieldError,
   createProductFormField,
   createProductInput,
+  createProductSavingDialog,
   createProductSection,
 } from './templates/product-form-template.js';
 
@@ -169,28 +170,10 @@ export function renderProductCreate(root, vm, { onDone } = {}) {
     upload.type = 'button';
     upload.className = 'product-edit__upload';
     upload.dataset.imageUpload = '';
-    upload.innerHTML = `${icons.upload}<span><strong data-upload-title>Add images</strong><small data-upload-help>PNG, JPG, or WebP · up to 5 MB per image</small></span>`;
+    upload.innerHTML = `${icons.upload}<span><strong data-upload-title>Add images</strong><small data-upload-help>PNG, JPG, or WebP · smaller than 5 MB each</small></span>`;
     upload.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', async () => {
-      const files = [...fileInput.files];
-      const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
-      const validFiles = files.filter(
-        (file) => allowedTypes.includes(file.type) && file.size <= 5 * 1024 * 1024,
-      );
-      const invalidCount = files.length - validFiles.length;
-      const results = await Promise.all(validFiles.map((file) => new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.addEventListener('load', () => resolve(reader.result));
-        reader.addEventListener('error', () => resolve(null));
-        reader.readAsDataURL(file);
-      })));
-      const unreadableCount = results.filter((source) => !source).length;
-      const result = vm.addImages(results.filter(Boolean));
-      const messages = [];
-      if (result.rejected) messages.push(`Only ${MAX_PRODUCT_IMAGES} images are allowed.`);
-      if (invalidCount) messages.push('Some files are not PNG, JPG, or WebP, or exceed 5 MB.');
-      if (unreadableCount) messages.push('Some files could not be read.');
-      vm.setImageError(messages.join(' '));
+    fileInput.addEventListener('change', () => {
+      vm.selectImages([...fileInput.files]);
       fileInput.value = '';
     });
     images.append(upload, fileInput, createProductFieldError('images'));
@@ -293,7 +276,7 @@ export function renderProductCreate(root, vm, { onDone } = {}) {
       : 'Add images';
     upload.querySelector('[data-upload-help]').textContent = limitReached
       ? 'Remove an image to add another one.'
-      : 'PNG, JPG, or WebP · up to 5 MB per image';
+      : 'PNG, JPG, or WebP · smaller than 5 MB each. Upload starts when you save.';
     if (!state.form.images.length) {
       container.innerHTML = `<div class="product-edit__images-empty">${icons.image}<p>No images yet.</p></div>`;
       return;
@@ -373,6 +356,12 @@ export function renderProductCreate(root, vm, { onDone } = {}) {
     backdrop.querySelector('[data-close]').focus();
   }
 
+  function renderSaving(state) {
+    page.querySelector('[data-saving]')?.remove();
+    page.querySelector('[data-confirmation]')?.remove();
+    page.append(createProductSavingDialog(state.saveProgress));
+  }
+
   function update(state) {
     if (!form) renderForm(state);
 
@@ -437,12 +426,20 @@ export function renderProductCreate(root, vm, { onDone } = {}) {
       ? `Automatic status: Draft (complete all fields to switch to Published). Missing: ${state.missingEssentialLabels.join(', ')}.`
       : '';
     page.querySelector('[data-cancel-help]').textContent = 'Canceling will save the product as Withdrawn.';
-    if (state.confirmation || dialogOpen) renderConfirmation(state);
+    if (state.status === PRODUCT_CREATE_STATUS.SAVING) {
+      renderSaving(state);
+    } else {
+      page.querySelector('[data-saving]')?.remove();
+      if (state.confirmation || dialogOpen) renderConfirmation(state);
+    }
   }
 
   const unsubscribe = vm.state.subscribe(update);
   update(vm.state.value);
 
-  return () => unsubscribe();
+  return () => {
+    unsubscribe();
+    vm.dispose?.();
+  };
 }
 
