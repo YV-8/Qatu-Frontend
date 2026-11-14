@@ -2,7 +2,7 @@ import '../components/navbar/navbar.js';
 import '../components/sidebar/sidebar.js';
 import { createNavbarVm } from '../viewmodels/navbar-vm.js';
 import { createSidebarVm } from '../viewmodels/sidebar-vm.js';
-import { session } from '../viewmodels/session-store.js';
+import { clearSession } from '../viewmodels/session-store.js';
 
 export function createShell(app, { badges = {} } = {}) {
     const navbar = document.createElement('qatu-navbar');
@@ -25,7 +25,8 @@ export function createShell(app, { badges = {} } = {}) {
     });
 
     navbar.addEventListener('logout', () => {
-        session.user.set(null);
+        // Real logout: clears the JWT, the persisted session and the UI state.
+        clearSession();
     });
 
     const sidebarVm = createSidebarVm({ badges });
