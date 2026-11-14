@@ -1,7 +1,10 @@
 export class Router {
-	constructor(routes, outlet) {
+	constructor(routes, outlet, { guard } = {}) {
 		this.routes = routes;
 		this.outlet = outlet;
+		// Optional policy hook: receives { meta, path } and returns a redirect
+		// path (e.g. '/login') or null to allow the render.
+		this.guard = guard;
 		this.handleClick = this.handleClick.bind(this);
 		this.handlePopState = this.handlePopState.bind(this);
 	}
@@ -12,10 +15,11 @@ export class Router {
 		this.render();
 	}
 
-	navigate(url) {
+	navigate(url, { replace = false } = {}) {
 		const destination = new URL(url, window.location.origin);
 		const path = `${destination.pathname}${destination.search}${destination.hash}`;
-		window.history.pushState({ path }, '', path);
+		const method = replace ? 'replaceState' : 'pushState';
+		window.history[method]({ path }, '', path);
 		this.render();
 	}
 
@@ -41,8 +45,13 @@ export class Router {
 	match(pathname) {
 		const segments = pathname.split('/').filter(Boolean);
 
-		for (const [pattern, handler] of Object.entries(this.routes)) {
+		for (const [pattern, entry] of Object.entries(this.routes)) {
 			if (pattern === '*') continue;
+			// A route is either a handler function or { handler, meta }.
+			const handler = typeof entry === 'function' ? entry : entry?.handler;
+			const meta = typeof entry === 'function' ? null : (entry?.meta ?? null);
+			if (typeof handler !== 'function') continue;
+
 			const patternSegments = pattern.split('/').filter(Boolean);
 			if (patternSegments.length !== segments.length) continue;
 
@@ -57,7 +66,7 @@ export class Router {
 				}
 			});
 
-			if (matches) return { handler, params };
+			if (matches) return { handler, params, meta };
 		}
 
 		return null;
@@ -67,6 +76,18 @@ export class Router {
 		const matched = this.match(window.location.pathname);
 		const handler = matched?.handler ?? this.routes['*'];
 		if (!handler) return;
+
+		if (this.guard) {
+			const redirect = this.guard({
+				meta: matched?.meta ?? null,
+				path: window.location.pathname,
+			});
+			// replaceState: a blocked URL must not stay in the history stack.
+			if (redirect && redirect !== window.location.pathname) {
+				this.navigate(redirect, { replace: true });
+				return;
+			}
+		}
 
 		const query = Object.fromEntries(new URLSearchParams(window.location.search));
 		this.outlet.replaceChildren(handler({ params: matched?.params ?? {}, query }));
