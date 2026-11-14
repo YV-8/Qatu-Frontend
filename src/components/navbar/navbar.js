@@ -1,5 +1,6 @@
 import { shadowBaseSheet } from '../../styles/shadow-base.js';
 import navbarCss from './navbar.css?inline';
+import { ROLE_LABELS } from '../../config/roles.js';
 
 const navbarStyleSheet = new CSSStyleSheet();
 navbarStyleSheet.replaceSync(navbarCss);
@@ -16,6 +17,7 @@ const TEMPLATE = `
       <span class="navbar__logo-text">Qatu</span>
     </a>
     <div class="navbar__actions">
+      <span class="navbar__role" id="role" hidden></span>
       <a href="/login" data-link class="btn" id="login">Log in</a>
       <a href="/signup" data-link class="btn" id="signup">Sign up</a>
       <button type="button" class="navbar__profile" id="profile" aria-label="Perfil" disabled>
@@ -30,6 +32,7 @@ class QatuNavbar extends HTMLElement {
   #signup;
   #profile;
   #logout;
+  #role;
   #account = { isAuthenticated: false, userName: null };
 
   constructor() {
@@ -42,6 +45,7 @@ class QatuNavbar extends HTMLElement {
     this.#signup = this.shadowRoot.querySelector('#signup');
     this.#profile = this.shadowRoot.querySelector('#profile');
     this.#logout = this.shadowRoot.querySelector('#logout');
+    this.#role = this.shadowRoot.querySelector('#role');
 
     this.#logout.addEventListener('click', (e) => {
       e.preventDefault();
@@ -61,12 +65,15 @@ class QatuNavbar extends HTMLElement {
   }
 
   #apply() {
-    const { isAuthenticated, userName } = this.#account;
+    const { isAuthenticated, userName, role } = this.#account;
 
     this.#login.hidden = isAuthenticated;
     this.#signup.hidden = isAuthenticated;
     this.#profile.disabled = !isAuthenticated;
     this.#logout.hidden = !isAuthenticated;
+    this.#role.hidden = !isAuthenticated;
+    this.#role.textContent = ROLE_LABELS[role] ?? role ?? '';
+    this.shadowRoot.querySelector('.navbar').dataset.role = role ?? '';
     this.#profile.title = isAuthenticated
       ? (userName ?? 'Mi perfil')
       : 'Inicia sesión para ver tu perfil';

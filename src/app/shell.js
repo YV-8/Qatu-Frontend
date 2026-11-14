@@ -4,7 +4,7 @@ import { createNavbarVm } from '../viewmodels/navbar-vm.js';
 import { createSidebarVm } from '../viewmodels/sidebar-vm.js';
 import { session } from '../viewmodels/session-store.js';
 
-export function createShell(app, { badges = {} } = {}) {
+export function createShell(app, { badges = {}, navigate } = {}) {
     const navbar = document.createElement('qatu-navbar');
     const sidebar = document.createElement('qatu-sidebar');
 
@@ -26,6 +26,7 @@ export function createShell(app, { badges = {} } = {}) {
 
     navbar.addEventListener('logout', () => {
         session.user.set(null);
+        navigate?.('/login');
     });
 
     const sidebarVm = createSidebarVm({ badges });

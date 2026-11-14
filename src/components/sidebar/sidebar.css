@@ -10,10 +10,14 @@ nav {
   margin-top: var(--space-4);
   padding: var(--space-4);
   overflow-y: auto;
-  background: var(--qatu-terracotta);
+  background: var(--role-color, var(--qatu-terracotta));
   border: 1px solid #0000006c;
   border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
 }
+
+nav[data-role="buyer"] { --role-color: #315f84; }
+nav[data-role="seller"] { --role-color: #315f43; }
+nav[data-role="admin"] { --role-color: #5b477e; }
 
 .link {
   position: relative;

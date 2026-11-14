@@ -1,7 +1,9 @@
 export class Router {
-	constructor(routes, outlet) {
+	constructor(routes, outlet, { authorize, clearView } = {}) {
 		this.routes = routes;
 		this.outlet = outlet;
+		this.authorize = authorize;
+		this.clearView = clearView;
 		this.handleClick = this.handleClick.bind(this);
 		this.handlePopState = this.handlePopState.bind(this);
 	}
@@ -57,7 +59,7 @@ export class Router {
 				}
 			});
 
-			if (matches) return { handler, params };
+			if (matches) return { handler, params, pattern };
 		}
 
 		return null;
@@ -65,6 +67,15 @@ export class Router {
 
 	render() {
 		const matched = this.match(window.location.pathname);
+		const redirectTo = this.authorize?.(matched?.pattern);
+		if (redirectTo) {
+			this.clearView?.();
+			this.outlet.replaceChildren();
+			window.history.replaceState({ path: redirectTo }, '', redirectTo);
+			this.render();
+			return;
+		}
+
 		const handler = matched?.handler ?? this.routes['*'];
 		if (!handler) return;
 

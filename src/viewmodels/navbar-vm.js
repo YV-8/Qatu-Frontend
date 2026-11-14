@@ -5,6 +5,7 @@ function toState(user) {
     return {
         isAuthenticated: Boolean(user),
         userName: user?.name ?? null,
+        role: user?.role ?? null,
     };
 }
 
