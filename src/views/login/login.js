@@ -1,5 +1,6 @@
 import loginCss from './login.css?inline';
 import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { session } from '../../viewmodels/session-store.js';
 
 const loginStyleSheet = new CSSStyleSheet();
 loginStyleSheet.replaceSync(loginCss);
@@ -21,13 +22,13 @@ class LoginView extends HTMLElement {
         intro.textContent = 'Sign in to buy, sell or manage.';
         const notice = document.createElement('p');
         notice.className = 'auth__notice';
-        notice.textContent = 'Demo only: no account is created and credentials are not verified or saved.';
+        notice.textContent = 'Use the email and password of your Qatu account.';
 
         const form = document.createElement('form');
         form.className = 'auth__form';
         const identifierLabel = document.createElement('label');
         identifierLabel.htmlFor = 'login-identifier';
-        identifierLabel.textContent = 'User or email';
+        identifierLabel.textContent = 'Email';
         const identifier = document.createElement('input');
         identifier.id = 'login-identifier';
         identifier.name = 'identifier';
@@ -63,7 +64,7 @@ class LoginView extends HTMLElement {
         const switchText = document.createElement('p');
         switchText.className = 'auth__switch';
         const registerLink = document.createElement('a');
-        registerLink.href = '/register';
+        registerLink.href = '/signup';
         registerLink.textContent = 'Register';
         switchText.append('Don’t have an account? ', registerLink);
         card.append(title, intro, notice, form, switchText);
@@ -97,8 +98,12 @@ export function createLoginPage(authVm, navigate) {
     view.addEventListener('login-submit', async (event) => {
         const request = authVm.login(event.detail);
         view.setAuthState(authVm.state.value);
-        if (await request) navigate('/');
+        const succeeded = await request;
         view.setAuthState(authVm.state.value);
+        if (succeeded) {
+            // Role routing (S1): admin goes to the admin workspace, everyone else home.
+            navigate(session.user.value?.role === 'admin' ? '/admin' : '/');
+        }
     });
     return view;
 }
