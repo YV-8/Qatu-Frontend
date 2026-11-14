@@ -1,8 +1,8 @@
 /**
- * Piezas de presentación compartidas por los formularios de producto.
+ * Shared presentation helpers for product forms.
  *
- * No contienen reglas de negocio ni acceden a modelos: las pantallas de crear
- * y editar pueden componer el mismo template y conectar su propio ViewModel.
+ * These functions contain no business rules or model access. Product create
+ * and edit views compose them and connect their own ViewModels.
  */
 export function createProductFormField(label, name, control, help = '') {
   const wrapper = document.createElement('div');
