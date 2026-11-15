@@ -5,7 +5,8 @@ import { createServer } from 'vite';
 const vite = await createServer({
     configFile: false,
     envDir: false,
-    server: { middlewareMode: true },
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     define: {
         'import.meta.env': JSON.stringify({
             VITE_APP_ENV: 'test',
@@ -28,11 +29,11 @@ test('el sidebar permite dashboard y carrito a invitados y habilita las demás o
     const vm = createSidebarVm({ badges: { cart } });
 
     assert.deepEqual(vm.state.value.items.map((item) => item.id),
-        ['dashboard', 'cart', 'chat', 'notifications', 'history']);
+        ['dashboard', 'notifications', 'chat', 'cart', 'history']);
     assert.deepEqual(vm.state.value.items.filter((item) => !item.locked).map((item) => item.id),
         ['dashboard', 'cart']);
     assert.deepEqual(vm.state.value.items.filter((item) => item.locked).map((item) => item.id),
-        ['chat', 'notifications', 'history']);
+        ['notifications', 'chat', 'history']);
 
     session.user.set({ role: 'buyer' });
     assert.ok(vm.state.value.items.every((item) => !item.locked));
@@ -60,12 +61,12 @@ test('el sidebar conserva las opciones y enlaces correspondientes a cada rol', (
 
     session.user.set({ role: 'admin' });
     vm.setPath('/admin');
-    const admin = vm.state.value.items.find((item) => item.id === 'admin-dashboard');
+    const admin = vm.state.value.items.find((item) => item.id === 'administration');
     assert.equal(admin.href, '/admin');
-    assert.equal(admin.icon, 'dashboard');
+    assert.equal(admin.icon, 'administration');
     assert.equal(admin.active, true);
     assert.equal(admin.locked, false);
-    assert.ok(vm.state.value.items.some((item) => item.id === 'users'));
+    assert.ok(vm.state.value.items.some((item) => item.id === 'statistics'));
     assert.ok(!vm.state.value.items.some((item) => item.id === 'cart'));
 
     vm.dispose();
@@ -91,13 +92,16 @@ test('el tema sigue la sesión y vuelve al comprador al cerrar sesión', async (
     };
     const document = { documentElement: { dataset: {} }, createElement };
     setGlobal('document', document);
-    setGlobal('window', { location: { pathname: '/' }, addEventListener() {} });
     setGlobal('HTMLElement', class {});
     setGlobal('CSSStyleSheet', class { replaceSync() {} });
     setGlobal('customElements', { get() {}, define() {} });
 
     try {
+        const { supabase } = await vite.ssrLoadModule('/src/core/supabase-client.js');
+        const originalSignOut = supabase.auth.signOut;
+        supabase.auth.signOut = async () => ({ error: null });
         const { createShell } = await vite.ssrLoadModule('/src/app/shell.js');
+        setGlobal('window', { location: { pathname: '/' }, addEventListener() {} });
         const destinations = [];
         createShell(createElement('app'), { navigate: (url) => destinations.push(url) });
         assert.equal(document.documentElement.dataset.role, 'buyer');
@@ -107,7 +111,9 @@ test('el tema sigue la sesión y vuelve al comprador al cerrar sesión', async (
         session.user.set({ role: 'admin' });
         assert.equal(document.documentElement.dataset.role, 'admin');
 
-        elements.get('qatu-navbar').listeners.logout();
+        await elements.get('qatu-navbar').listeners.logout();
+        supabase.auth.signOut = originalSignOut;
+        await supabase.auth.stopAutoRefresh?.();
         assert.equal(document.documentElement.dataset.role, 'buyer');
         assert.equal(session.user.value, null);
         assert.deepEqual(destinations, ['/login']);
