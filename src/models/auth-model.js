@@ -1,5 +1,30 @@
 import { http } from '../core/http-client.js';
-import { setSession, clearSession, getAuthToken, session } from '../viewmodels/session-store.js';
+import { setSession, clearSession, getAuthToken, getUser } from '../viewmodels/session-store.js';
+import { USER_ROLES } from '../config/roles.js';
+
+export const DEMO_ACCOUNTS = Object.freeze([
+    Object.freeze({
+        id: 1,
+        name: 'Comprador Qatu',
+        identifier: 'comprador@qatu.demo',
+        password: 'comprador123',
+        role: USER_ROLES.BUYER,
+    }),
+    Object.freeze({
+        id: 2,
+        name: 'Vendedor Qatu',
+        identifier: 'vendedor@qatu.demo',
+        password: 'vendedor123',
+        role: USER_ROLES.SELLER,
+    }),
+    Object.freeze({
+        id: 3,
+        name: 'Administrador Qatu',
+        identifier: 'admin@qatu.demo',
+        password: 'admin123',
+        role: USER_ROLES.ADMIN,
+    }),
+]);
 
 function requiredText(value, label) {
     const text = String(value ?? '').trim();
@@ -31,7 +56,7 @@ function toAuthError(error) {
 export const authModel = {
     /**
      * Login real: POST /auth/login { email, password } -> { token, user }.
-     * Persiste la sesión (JWT en localStorage + token para el interceptor).
+     * Mantiene el usuario y el JWT en memoria durante la sesión.
      * @returns {Promise<Object>} El usuario de la respuesta.
      */
     async login(credentials = {}) {
@@ -51,8 +76,7 @@ export const authModel = {
             throw new Error('Login failed: the server response was incomplete.');
         }
 
-        setSession({ token, user });
-        return user;
+        return setSession({ token, user });
     },
 
     /**
@@ -63,7 +87,35 @@ export const authModel = {
         const name = requiredText(credentials.name, 'Name');
         requiredText(credentials.email, 'Email');
         requiredText(credentials.password, 'Password');
-        return { id: 1, name, role: 'seller' };
+        return { id: 1, name, role: USER_ROLES.BUYER };
+    },
+
+    /**
+     * Actualiza el usuario en memoria con GET /me.
+     * 401 -> limpia la sesión; sin red o error de servidor -> conserva la sesión actual.
+     */
+    async hydrate() {
+        const current = getUser();
+        const token = getAuthToken();
+        if (!token) return null;
+        try {
+            const me = await http.get('/me');
+            if (getUser() !== current) return getUser();
+            const user = {
+                ...current,
+                id: me?.userId ?? current.id,
+                name: me?.displayName ?? current.name,
+                role: me?.role ?? current.role,
+            };
+            return setSession({ token, user });
+        } catch (error) {
+            if (getUser() !== current) return getUser();
+            if (error?.status === 401) {
+                clearSession();
+                return null;
+            }
+            return getUser();
+        }
     },
 
     /**

@@ -1,48 +1,39 @@
 import { Observable } from '../core/observable.js';
 import { setAuthTokenProvider } from '../core/http-client.js';
-import { readStorage, writeStorage, removeStorage } from '../utils/local-storage.js';
+import { removeStorage } from '../utils/local-storage.js';
+import { USER_ROLES } from '../config/roles.js';
 
-const STORAGE_KEY = 'qatu:session';
+const LEGACY_STORAGE_KEY = 'qatu:session';
 
-// Active session JWT. null = no session.
-let authToken = null;
-
-// null = guest. After login: { id, name, role, ... }
+// null = guest. After login: { id, name, role, token, ... }, in memory only.
 export const session = { user: new Observable(null) };
 
-/** Returns the current JWT (or null) for the http-client interceptor. */
+export function getUser() {
+    return session.user.value;
+}
+
 export function getAuthToken() {
-    return authToken;
+    return getUser()?.token ?? null;
 }
 
-/**
- * Persists the session (token + user in localStorage) and publishes the user.
- * Used by the real login and by the GET /me hydration.
- */
+export function getBuyerAuthToken() {
+    return getUser()?.role === USER_ROLES.SELLER ? getAuthToken() : null;
+}
+
 export function setSession({ token, user } = {}) {
-    authToken = token ?? null;
-    if (token && user) writeStorage(STORAGE_KEY, { token, user });
-    session.user.set(user ?? null);
+    const currentUser = user ? { ...user, token } : null;
+    session.user.set(currentUser);
+    return currentUser;
 }
 
-/** Clears token, storage and in-memory session (logout or 401 from /me). */
 export function clearSession() {
-    authToken = null;
-    removeStorage(STORAGE_KEY);
     session.user.set(null);
 }
 
-/** Restores the saved session on app boot (synchronous, no HTTP). */
-export function restoreSession() {
-    const stored = readStorage(STORAGE_KEY, null);
-    if (!stored?.token || !stored?.user) {
-        clearSession();
-        return null;
+export function clearLegacySession() {
+    if (!removeStorage(LEGACY_STORAGE_KEY)) {
+        console.warn('Unable to remove the previous session from localStorage.');
     }
-    authToken = stored.token;
-    session.user.set(stored.user);
-    return stored.user;
 }
 
-// http-client asks the session for the token on every request (Bearer header).
-setAuthTokenProvider(() => authToken);
+setAuthTokenProvider(getAuthToken);

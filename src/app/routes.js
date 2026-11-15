@@ -117,6 +117,9 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
     return {
         '/': catalogPage,
         '/products': catalogPage,
+        '/dashboard': catalogPage,
+        '/admin/seller-requests': placeholderPage('Seller requests'),
+        '/admin/users': placeholderPage('Manage users'),
 
         '/products/:id': ({ params }) => {
             const viewModel = createProductDetailVm();

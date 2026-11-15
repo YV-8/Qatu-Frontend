@@ -197,7 +197,7 @@
 .product-edit__field textarea { min-height: 76px; resize: vertical; }
 .product-edit__field input:focus,
 .product-edit__field textarea:focus,
-.product-edit__field select:focus { border-color: var(--color-focus-ring); box-shadow: 0 0 0 3px rgba(169, 101, 89, .18); }
+.product-edit__field select:focus { border-color: var(--color-focus-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--role-color) 18%, transparent); }
 .product-edit__field [aria-invalid="true"] { border-color: var(--color-danger); }
 .product-edit__field-error { min-height: 18px; margin-top: 3px; color: var(--color-danger); font-size: var(--text-xs); }
 
@@ -234,7 +234,7 @@
   font-weight: var(--weight-semibold);
   content: attr(data-prefix);
 }
-.product-edit__money:focus-within { border-color: var(--color-focus-ring); box-shadow: 0 0 0 3px rgba(169, 101, 89, .18); }
+.product-edit__money:focus-within { border-color: var(--color-focus-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--role-color) 18%, transparent); }
 .product-edit__field .product-edit__money input { min-width: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 
 .product-edit__images { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); }

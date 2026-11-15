@@ -39,7 +39,7 @@ class QatuSidebar extends HTMLElement {
 
     const icon = document.createElement('span');
     icon.className = 'icon';
-    icon.innerHTML = ICONS[item.id] ?? '';
+    icon.innerHTML = ICONS[item.icon ?? item.id] ?? '';
 
     const label = document.createElement('span');
     label.className = 'label';

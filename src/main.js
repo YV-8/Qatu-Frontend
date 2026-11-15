@@ -5,8 +5,8 @@ import { createViewMounter } from './core/view-mounter.js';
 import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
-import { session, restoreSession } from './viewmodels/session-store.js';
-import { authModel } from './models/auth-model.js';
+import { session, clearLegacySession, getBuyerAuthToken } from './viewmodels/session-store.js';
+import { setImageStorageAccessTokenProvider } from './models/image-storage-model.js';
 
 /**
  * Route policy (S1): routes with meta require a session, and `roles`
@@ -21,26 +21,13 @@ function routeGuard({ meta }) {
     return null;
 }
 
-/**
- * Section Hardcode (temporary POC: image uploads only).
- * The API auth token is NOT hardcoded here — session-store registers the
- * real JWT provider, and a fake one would override it on every request.
- */
-import {
-  setImageStorageAccessTokenProvider,
-} from './models/image-storage-model.js';
-const TEMP_ACCESS_TOKEN = '<Token access>';
-
-const tokenProvider = () => TEMP_ACCESS_TOKEN;
-
-setImageStorageAccessTokenProvider(tokenProvider);
-/**
- * End Section Hardcode
- */
+setImageStorageAccessTokenProvider(getBuyerAuthToken);
+clearLegacySession();
 
 const cartViewModel = createCartViewModel();
 const { outlet } = createShell(document.querySelector('#app'), {
   badges: { cart: cartViewModel.count },
+  navigate: (url) => router.navigate(url),
 });
 const mounter = createViewMounter();
 
