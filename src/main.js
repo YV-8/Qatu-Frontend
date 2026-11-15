@@ -6,6 +6,7 @@ import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
 import { session, clearLegacySession, getBuyerAuthToken } from './viewmodels/session-store.js';
+import { authModel } from './models/auth-model.js';
 import { setImageStorageAccessTokenProvider } from './models/image-storage-model.js';
 
 /**
@@ -30,9 +31,6 @@ const { outlet } = createShell(document.querySelector('#app'), {
   navigate: (url) => router.navigate(url),
 });
 const mounter = createViewMounter();
-
-// Restore the saved JWT before the first route so the guard sees the role.
-restoreSession();
 
 const router = new Router(
   createRoutes({ mounter, navigate: (url) => router.navigate(url), cartViewModel }),
