@@ -21,6 +21,7 @@ const DEFAULT_CATEGORY_MAP = Object.freeze({
 
 let categoryNameToId = { ...DEFAULT_CATEGORY_MAP };
 
+// Imagen de respaldo cuando un producto del vendedor no tiene foto cargada
 const productPhoto = (background, accent, label) =>
   `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="${label}">
@@ -31,66 +32,6 @@ const productPhoto = (background, accent, label) =>
       <path d="M255 118c0-66 130-66 130 0" fill="none" stroke="#fff" stroke-width="18" opacity=".72"/>
     </svg>
   `)}`;
-
-// Mock temporal. Cuando exista el endpoint, solamente este Model deberá cambiar.
-let mockProducts = [
-  {
-    id: 'PRD-1048',
-    name: 'Amanecer woven bag',
-    category: 'Textiles',
-    price: 185,
-    stock: 8,
-    status: SELLER_PRODUCT_STATUS.PUBLISHED,
-    description: 'Handwoven by Bolivian artisans, with reinforced handles and an inner lining.',
-    updatedAt: '2026-10-28T14:30:00-04:00',
-    photo: productPhoto('#ead9bd', '#a96559', 'Amanecer woven bag'),
-  },
-  {
-    id: 'PRD-1039',
-    name: 'Kantu ceramic mug',
-    category: 'Ceramics',
-    price: 72,
-    stock: 14,
-    status: SELLER_PRODUCT_STATUS.PUBLISHED,
-    updatedAt: '2026-10-24T09:10:00-04:00',
-    photo: productPhoto('#dce8dc', '#3f7654', 'Kantu ceramic mug'),
-  },
-  {
-    id: 'PRD-1027',
-    name: 'Andean table runner',
-    category: 'Home Decor',
-    price: 135,
-    stock: 0,
-    status: SELLER_PRODUCT_STATUS.WITHDRAW,
-    updatedAt: '2026-10-18T16:45:00-04:00',
-    photo: productPhoto('#f1dfd8', '#b74432', 'Andean table runner'),
-  },
-  {
-    id: 'PRD-1012',
-    name: 'Puka handmade notebook',
-    category: 'Stationery',
-    price: 48,
-    stock: 3,
-    status: SELLER_PRODUCT_STATUS.ARCHIVED,
-    updatedAt: '2026-09-30T11:20:00-04:00',
-    photo: productPhoto('#d9e6e9', '#367d91', 'Puka handmade notebook'),
-  },
-  {
-    id: 'PRD-1005',
-    name: 'Inti silver earrings',
-    category: 'Jewelry',
-    price: 210,
-    stock: 5,
-    status: SELLER_PRODUCT_STATUS.PUBLISHED,
-    updatedAt: '2026-09-22T08:15:00-04:00',
-    photo: productPhoto('#eee1c8', '#d9a52e', 'Aretes de plata Inti'),
-  },
-];
-
-mockProducts = mockProducts.map((product) => ({
-  ...product,
-  images: [product.photo],
-}));
 
 const cloneProduct = (product) => ({
   ...product,
@@ -182,141 +123,129 @@ export const sellerProductsModel = {
     return Object.keys(categoryNameToId);
   },
 
-  /** @returns {Promise<Object[]>} Productos del vendedor, sin filtrar por estado. */
+  /** @returns {Promise<Object[]>} Productos del vendedor autenticado, sin filtrar por estado. */
   async list() {
+    let data;
     try {
-      let data = await http.get('/seller/products', {
+      data = await http.get('/seller/products', {
         params: {
           '$select': 'ProductId,Name,Price,StockQuantity,Status,MainImageUrl,Categories,CreatedAt,UpdatedAt',
           '$count': true,
         },
       });
-      const items = [];
-      let hasProductList = false;
-
-      while (data) {
-        const pageItems = Array.isArray(data)
-          ? data
-          : (Array.isArray(data?.items)
-            ? data.items
-            : (Array.isArray(data?.value) ? data.value : null));
-        if (!pageItems) break;
-
-        hasProductList = true;
-        items.push(...pageItems);
-        const nextLink = Array.isArray(data) ? null : data['@odata.nextLink'] ?? data.nextLink;
-        if (!nextLink) break;
-        data = await http.get(nextLink);
+    } catch (error) {
+      // Si el usuario tiene rol Seller sin workspace aprobado aún (403) o 404, mostramos estado vacío
+      if (error?.status === 403 || error?.status === 404) {
+        return [];
       }
-
-      if (hasProductList) {
-        return items.map((item) => {
-          const name = item.name ?? item.Name ?? 'Untitled product';
-          const rawImages = item.images ?? item.Images;
-          const mainImageUrl = item.mainImageUrl ?? item.MainImageUrl;
-          const images = (Array.isArray(rawImages)
-            ? rawImages.map((img) => (typeof img === 'string' ? img : (img?.url ?? img?.Url))).filter(Boolean)
-            : [mainImageUrl].filter(Boolean)
-          ).map(resolveImageUrl);
-          const rawCategories = item.categories ?? item.Categories;
-          const rawTags = item.tags ?? item.Tags;
-          const categories = Array.isArray(rawCategories)
-            ? rawCategories
-              .map((cat) => {
-                if (typeof cat === 'string') return cat;
-                const catName = String(cat?.name ?? cat?.Name ?? '').trim();
-                const catId = Number(cat?.categoryId ?? cat?.CategoryId ?? cat?.id ?? cat?.Id);
-                if (catName && Number.isInteger(catId) && catId > 0) {
-                  categoryNameToId[catName] = catId;
-                }
-                return catName;
-              })
-              .filter(Boolean)
-            : (Array.isArray(rawTags)
-              ? rawTags.map((tag) => tag?.name ?? tag?.Name).filter(Boolean)
-              : []);
-          const photo = images[0] ?? productPhoto('#ead9bd', '#a96559', name);
-          return {
-            id: String(item.productId ?? item.ProductId ?? item.id ?? item.Id),
-            name,
-            description: item.description ?? item.Description ?? '',
-            category: categories,
-            price: item.price ?? item.Price ?? null,
-            stock: item.stockQuantity ?? item.StockQuantity ?? item.stock ?? item.Stock ?? null,
-            status: normalizeBackendStatus(item.status ?? item.Status),
-            images: images.length ? images : [photo],
-            photo,
-            updatedAt:
-              item.updatedAt
-              ?? item.UpdatedAt
-              ?? item.createdAt
-              ?? item.CreatedAt
-              ?? new Date().toISOString(),
-          };
-        });
-      }
-    } catch {
-      // Fallback a mockProducts si GET /seller/products aún no está activo
+      throw error;
     }
-    return mockProducts.map(cloneProduct);
+    const items = [];
+
+    while (data) {
+      const pageItems = Array.isArray(data)
+        ? data
+        : (Array.isArray(data?.items)
+          ? data.items
+          : (Array.isArray(data?.value) ? data.value : null));
+      if (!pageItems) break;
+
+      items.push(...pageItems);
+      const nextLink = Array.isArray(data) ? null : data['@odata.nextLink'] ?? data.nextLink;
+      if (!nextLink) break;
+      data = await http.get(nextLink);
+    }
+
+    return items.map((item) => {
+      const name = item.name ?? item.Name ?? 'Untitled product';
+      const rawImages = item.images ?? item.Images;
+      const mainImageUrl = item.mainImageUrl ?? item.MainImageUrl;
+      const images = (Array.isArray(rawImages)
+        ? rawImages.map((img) => (typeof img === 'string' ? img : (img?.url ?? img?.Url))).filter(Boolean)
+        : [mainImageUrl].filter(Boolean)
+      ).map(resolveImageUrl);
+      const rawCategories = item.categories ?? item.Categories;
+      const rawTags = item.tags ?? item.Tags;
+      const categories = Array.isArray(rawCategories)
+        ? rawCategories
+          .map((cat) => {
+            if (typeof cat === 'string') return cat;
+            const catName = String(cat?.name ?? cat?.Name ?? '').trim();
+            const catId = Number(cat?.categoryId ?? cat?.CategoryId ?? cat?.id ?? cat?.Id);
+            if (catName && Number.isInteger(catId) && catId > 0) {
+              categoryNameToId[catName] = catId;
+            }
+            return catName;
+          })
+          .filter(Boolean)
+        : (Array.isArray(rawTags)
+          ? rawTags.map((tag) => tag?.name ?? tag?.Name).filter(Boolean)
+          : []);
+      const photo = images[0] ?? productPhoto('#ead9bd', '#a96559', name);
+      return {
+        id: String(item.productId ?? item.ProductId ?? item.id ?? item.Id),
+        name,
+        description: item.description ?? item.Description ?? '',
+        category: categories,
+        price: item.price ?? item.Price ?? null,
+        stock: item.stockQuantity ?? item.StockQuantity ?? item.stock ?? item.Stock ?? null,
+        status: normalizeBackendStatus(item.status ?? item.Status),
+        images: images.length ? images : [photo],
+        photo,
+        updatedAt:
+          item.updatedAt
+          ?? item.UpdatedAt
+          ?? item.createdAt
+          ?? item.CreatedAt
+          ?? new Date().toISOString(),
+      };
+    });
   },
 
   /** Obtiene el detalle editable de un producto del vendedor. */
   async getById(productId) {
     const targetId = String(productId);
-    const localMatch = mockProducts.find((item) => item.id === targetId);
+    await this.listCategories();
+    const sellerItems = await this.list();
+    const sellerItem = sellerItems.find((item) => item.id === targetId);
+    if (!sellerItem) return null;
 
+    let detail = null;
     try {
-      await this.listCategories();
-      const sellerItems = await this.list();
-      const sellerItem = sellerItems.find((item) => item.id === targetId);
-
-      if (sellerItem) {
-        let detail = null;
-        try {
-          detail = await http.get(`/products/${encodeURIComponent(targetId)}`);
-        } catch {
-          // GET /products/:id solo devuelve productos publicados; ignorar si es draft/withdrawn
-        }
-
-        const rawDetailImages = detail?.images ?? detail?.Images;
-        const detailImages = Array.isArray(rawDetailImages)
-          ? [...rawDetailImages]
-            .sort((a, b) => (a?.displayOrder ?? a?.DisplayOrder ?? 0) - (b?.displayOrder ?? b?.DisplayOrder ?? 0))
-            .map((img) => resolveImageUrl(typeof img === 'string' ? img : (img?.url ?? img?.Url)))
-            .filter(Boolean)
-          : [];
-        const rawDetailCategories = detail?.categories ?? detail?.Categories;
-        const detailCategories = Array.isArray(rawDetailCategories)
-          ? rawDetailCategories
-            .map((cat) => (typeof cat === 'string' ? cat : (cat?.name ?? cat?.Name)))
-            .filter(Boolean)
-          : [];
-
-        const images = localMatch?.images?.length
-          ? localMatch.images
-          : (detailImages.length ? detailImages : sellerItem.images);
-        const category = detailCategories.length ? detailCategories : sellerItem.category;
-
-        return cloneProduct({
-          ...sellerItem,
-          description:
-            detail?.description
-            ?? detail?.Description
-            ?? localMatch?.description
-            ?? sellerItem.description
-            ?? '',
-          category,
-          images,
-          photo: images[0] ?? sellerItem.photo,
-          updatedAt: detail?.updatedAt ?? detail?.UpdatedAt ?? sellerItem.updatedAt,
-        });
-      }
+      detail = await http.get(`/products/${encodeURIComponent(targetId)}`);
     } catch {
-      // Fallback a mock local
+      // GET /products/:id solo devuelve productos publicados; ignorar si es draft/withdrawn
     }
 
-    return localMatch ? cloneProduct(localMatch) : null;
+    const rawDetailImages = detail?.images ?? detail?.Images;
+    const detailImages = Array.isArray(rawDetailImages)
+      ? [...rawDetailImages]
+        .sort((a, b) => (a?.displayOrder ?? a?.DisplayOrder ?? 0) - (b?.displayOrder ?? b?.DisplayOrder ?? 0))
+        .map((img) => resolveImageUrl(typeof img === 'string' ? img : (img?.url ?? img?.Url)))
+        .filter(Boolean)
+      : [];
+    const rawDetailCategories = detail?.categories ?? detail?.Categories;
+    const detailCategories = Array.isArray(rawDetailCategories)
+      ? rawDetailCategories
+        .map((cat) => (typeof cat === 'string' ? cat : (cat?.name ?? cat?.Name)))
+        .filter(Boolean)
+      : [];
+
+    const images = detailImages.length ? detailImages : sellerItem.images;
+    const category = detailCategories.length ? detailCategories : sellerItem.category;
+
+    return cloneProduct({
+      ...sellerItem,
+      description:
+        detail?.description
+        ?? detail?.Description
+        ?? sellerItem.description
+        ?? '',
+      category,
+      images,
+      photo: images[0] ?? sellerItem.photo,
+      updatedAt: detail?.updatedAt ?? detail?.UpdatedAt ?? sellerItem.updatedAt,
+    });
   },
 
   /**
@@ -348,8 +277,10 @@ export const sellerProductsModel = {
       response?.productId
       ?? response?.ProductId
       ?? response?.id
-      ?? response?.Id
-      ?? (1050 + mockProducts.length);
+      ?? response?.Id;
+    if (productId == null) {
+      throw new Error('The API did not return the created product identifier.');
+    }
     let finalStatus = normalizeBackendStatus(
       response?.status ?? response?.Status ?? changes.status,
     );
@@ -375,7 +306,9 @@ export const sellerProductsModel = {
       updatedAt: new Date().toISOString(),
       missingFields: response?.missingFields ?? response?.MissingFields ?? [],
     };
-    mockProducts = [created, ...mockProducts];
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent?.(new CustomEvent('seller:products-changed'));
+    }
     return cloneProduct(created);
   },
 
@@ -446,21 +379,17 @@ export const sellerProductsModel = {
         ?? new Date().toISOString(),
     };
 
-    const index = mockProducts.findIndex((item) => item.id === targetId);
-    if (index >= 0) mockProducts[index] = updated;
-    else mockProducts = [updated, ...mockProducts];
-
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent?.(new CustomEvent('seller:products-changed'));
+    }
     return cloneProduct(updated);
   },
 
   /**
-   * Elimina un producto del mock local.
-   * @param {string} productId Identificador del producto.
-   * @returns {Promise<boolean>} `true` cuando el producto existía.
+   * El backend no expone endpoint DELETE para productos de vendedor.
+   * @param {string} _productId Identificador del producto.
    */
-  async remove(productId) {
-    const previousLength = mockProducts.length;
-    mockProducts = mockProducts.filter((product) => product.id !== String(productId));
-    return mockProducts.length < previousLength;
+  async remove(_productId) {
+    throw new Error('Deleting products is not supported by the API.');
   },
 };

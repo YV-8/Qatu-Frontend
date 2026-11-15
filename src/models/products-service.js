@@ -105,7 +105,12 @@ function toODataOrderBy(sort) {
   }
 }
 
-function toODataFilter({ category = '', q = '', minPrice = '', maxPrice = '' } = {}) {
+function toODataFilter({
+  category = '',
+  q = '',
+  minPrice = '',
+  maxPrice = '',
+} = {}) {
   const clauses = [];
   const trimmedQuery = String(q ?? '').trim();
   if (trimmedQuery) {
@@ -143,7 +148,15 @@ export const productsService = {
   /**
    * Lista productos paginados del catálogo general usando OData.
    */
-  async list({ category = '', q = '', page = 1, limit = 12, sort = '', minPrice = '', maxPrice = '' } = {}) {
+  async list({
+    category = '',
+    q = '',
+    page = 1,
+    limit = 12,
+    sort = '',
+    minPrice = '',
+    maxPrice = '',
+  } = {}) {
     const params = new URLSearchParams();
     params.set('$select', 'ProductId,Name,Description,Price,StockQuantity,MainImageUrl,Tags,AverageRating,RatingCount');
     params.set('$orderby', toODataOrderBy(sort));
