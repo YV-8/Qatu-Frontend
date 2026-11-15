@@ -11,13 +11,21 @@ const ICON_USER = `
     <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>
   </svg>`;
 
+const ICON_TAG = `
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l8.59-8.59a1 1 0 0 0 0-1.41z"/>
+    <circle cx="7" cy="7" r="1.2" fill="currentColor"/>
+  </svg>`;
+
 const TEMPLATE = `
   <header class="navbar" aria-label="Navigation bar">
     <a href="/" data-link class="navbar__logo" aria-label="Qatu, ir al inicio">
       <span class="navbar__logo-text">Qatu</span>
     </a>
     <div class="navbar__actions">
-      <span class="navbar__role" id="role" hidden></span>
+      <span class="navbar__role" id="role" hidden>${ICON_TAG}<span id="role-text"></span></span>
+      <span class="navbar__user" id="user-name" hidden></span>
       <a href="/login" data-link class="btn" id="login">Log in</a>
       <a href="/signup" data-link class="btn" id="signup">Sign up</a>
       <button type="button" class="navbar__profile" id="profile" aria-label="Perfil" disabled>
@@ -33,6 +41,8 @@ class QatuNavbar extends HTMLElement {
   #profile;
   #logout;
   #role;
+  #roleText;
+  #userName;
   #account = { isAuthenticated: false, userName: null };
 
   constructor() {
@@ -46,6 +56,8 @@ class QatuNavbar extends HTMLElement {
     this.#profile = this.shadowRoot.querySelector('#profile');
     this.#logout = this.shadowRoot.querySelector('#logout');
     this.#role = this.shadowRoot.querySelector('#role');
+    this.#roleText = this.shadowRoot.querySelector('#role-text');
+    this.#userName = this.shadowRoot.querySelector('#user-name');
 
     this.#logout.addEventListener('click', (e) => {
       e.preventDefault();
@@ -66,15 +78,19 @@ class QatuNavbar extends HTMLElement {
 
   #apply() {
     const { isAuthenticated, userName, role } = this.#account;
+    const rawName = String(userName ?? '').trim();
+    const displayName = rawName.includes('@') ? rawName.split('@')[0].trim() : rawName;
 
     this.#login.hidden = isAuthenticated;
     this.#signup.hidden = isAuthenticated;
     this.#profile.disabled = !isAuthenticated;
     this.#logout.hidden = !isAuthenticated;
     this.#role.hidden = !isAuthenticated;
-    this.#role.textContent = ROLE_LABELS[role] ?? role ?? '';
+    this.#roleText.textContent = ROLE_LABELS[role] ?? role ?? '';
+    this.#userName.hidden = !isAuthenticated || !displayName;
+    this.#userName.textContent = displayName;
     this.#profile.title = isAuthenticated
-      ? (userName ?? 'Mi perfil')
+      ? (displayName || 'Mi perfil')
       : 'Inicia sesión para ver tu perfil';
   }
 }

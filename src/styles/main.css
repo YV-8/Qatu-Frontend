@@ -193,12 +193,28 @@
   --role-color: #315f43;
   --role-color-hover: #264b35;
   --role-color-soft: #dcebe1;
+  --color-bg: var(--green-50);
+  --color-surface: var(--green-50);
+  --color-surface-alt: var(--green-100);
+  --color-side: var(--green-50);
+  --side-var: var(--color-side);
+  --color-border: var(--green-200);
+  --color-info-soft: var(--green-100);
+  --color-disabled-bg: var(--green-100);
 }
 
 :root[data-role="admin"] {
   --role-color: #5b477e;
   --role-color-hover: #463660;
   --role-color-soft: #e9e2f1;
+  --color-bg: #efeaf6;
+  --color-surface: #efeaf6;
+  --color-surface-alt: #e3dbf0;
+  --color-side: #efeaf6;
+  --side-var: var(--color-side);
+  --color-border: #cabee0;
+  --color-info-soft: #e9e2f1;
+  --color-disabled-bg: #e3dbf0;
 }
 
 /* base reset */
@@ -377,4 +393,84 @@ hr {
 ::selection {
   background: var(--color-primary-soft);
   color: var(--black);
+}
+
+/* ---------- Toast notifications (left) ---------- */
+
+.toast-container {
+  position: fixed;
+  left: var(--space-6);
+  bottom: var(--space-6);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 14rem;
+  max-width: 24rem;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-border);
+  border-left: 4px solid var(--color-success);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  animation: toast-in var(--transition) forwards;
+}
+
+.toast--success {
+  background: var(--color-success-soft);
+  border-color: var(--color-success);
+}
+
+.toast--warning {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning);
+  border-left-color: var(--color-warning);
+}
+
+.toast--error {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  border-left-color: var(--color-danger);
+}
+
+.toast--leaving {
+  opacity: 0;
+  transform: translateX(-12px);
+  transition: opacity var(--transition), transform var(--transition);
+}
+
+.toast__message {
+  flex: 1;
+}
+
+.toast__close {
+  background: transparent;
+  border: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 var(--space-1);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
