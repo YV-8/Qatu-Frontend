@@ -31,6 +31,9 @@ const { outlet } = createShell(document.querySelector('#app'), {
 });
 const mounter = createViewMounter();
 
+// Restore the saved JWT before the first route so the guard sees the role.
+restoreSession();
+
 const router = new Router(
   createRoutes({ mounter, navigate: (url) => router.navigate(url), cartViewModel }),
   outlet,
@@ -46,6 +49,9 @@ session.user.subscribe((user) => {
 });
 
 router.start();
+
+// Async hydration: GET /me validates the stored token (401 clears the session).
+authModel.hydrate();
 
 if (env.debug) {
   console.log('[Qatu] env loaded:', env.appEnv);

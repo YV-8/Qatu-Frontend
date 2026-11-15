@@ -117,4 +117,30 @@ export const authModel = {
             return getUser();
         }
     },
+
+    /**
+     * Hidratación de sesión al arrancar: GET /me con el Bearer guardado.
+     * 401 -> limpia la sesión; sin red o error de servidor -> conserva la sesión cacheada.
+     */
+    async hydrate() {
+        if (!getAuthToken()) return null;
+        try {
+            const me = await http.get('/me');
+            const current = session.user.value ?? {};
+            const user = {
+                ...current,
+                id: me?.userId ?? current.id,
+                name: me?.displayName ?? current.name,
+                role: me?.role ?? current.role,
+            };
+            setSession({ token: getAuthToken(), user });
+            return user;
+        } catch (error) {
+            if (error?.status === 401) {
+                clearSession();
+                return null;
+            }
+            return session.user.value;
+        }
+    },
 };
