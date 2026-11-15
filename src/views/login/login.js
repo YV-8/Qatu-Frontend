@@ -1,6 +1,10 @@
 import loginCss from './login.css?inline';
 import { shadowBaseSheet } from '../../styles/shadow-base.js';
 import { session } from '../../viewmodels/session-store.js';
+import { showToast } from '../../core/toast.js';
+import { consumeReturnTo } from '../../core/return-to.js';
+import { createGoogleAuthSection, bindGoogleAuth, authSocialSheet } from '../../core/google-identity.js';
+import { createPasswordField, passwordFieldSheet } from '../../core/password-field.js';
 
 const loginStyleSheet = new CSSStyleSheet();
 loginStyleSheet.replaceSync(loginCss);
@@ -32,20 +36,19 @@ class LoginView extends HTMLElement {
         const identifier = document.createElement('input');
         identifier.id = 'login-identifier';
         identifier.name = 'identifier';
-        identifier.type = 'text';
-        identifier.autocomplete = 'username';
+        identifier.type = 'email';
+        identifier.autocomplete = 'email';
         identifier.placeholder = 'email@qatu.example.com';
         identifier.required = true;
         const passwordLabel = document.createElement('label');
         passwordLabel.htmlFor = 'login-password';
         passwordLabel.textContent = 'Password';
-        const password = document.createElement('input');
-        password.id = 'login-password';
-        password.name = 'password';
-        password.type = 'password';
-        password.autocomplete = 'current-password';
-        password.placeholder = '••••••••';
-        password.required = true;
+        const { wrapper: passwordField } = createPasswordField({
+            id: 'login-password',
+            name: 'password',
+            autocomplete: 'current-password',
+            placeholder: '••••••••',
+        });
         const error = document.createElement('p');
         error.className = 'auth__error';
         error.setAttribute('role', 'alert');
@@ -53,12 +56,16 @@ class LoginView extends HTMLElement {
         const submit = document.createElement('button');
         submit.type = 'submit';
         submit.textContent = 'Log in';
-        form.append(identifierLabel, identifier, passwordLabel, password, error, submit);
+        form.append(identifierLabel, identifier, passwordLabel, passwordField, error, submit);
+
+        const googleSection = createGoogleAuthSection(this);
         this.setAuthState = ({ status, error: message }) => {
+            const busy = status === 'submitting';
             error.textContent = message ?? '';
             error.hidden = !message;
-            submit.disabled = status === 'submitting';
-            form.setAttribute('aria-busy', String(status === 'submitting'));
+            submit.disabled = busy;
+            googleSection.setBusy(busy);
+            form.setAttribute('aria-busy', String(busy));
         };
 
         const switchText = document.createElement('p');
@@ -67,9 +74,9 @@ class LoginView extends HTMLElement {
         registerLink.href = '/signup';
         registerLink.textContent = 'Register';
         switchText.append('Don’t have an account? ', registerLink);
-        card.append(title, intro, notice, form, switchText);
+        card.append(title, intro, notice, form, ...googleSection.elements, switchText);
         page.append(card);
-        this.shadowRoot.adoptedStyleSheets = [shadowBaseSheet, loginStyleSheet];
+        this.shadowRoot.adoptedStyleSheets = [shadowBaseSheet, loginStyleSheet, authSocialSheet, passwordFieldSheet];
         this.shadowRoot.appendChild(page);
 
         form.addEventListener('submit', (event) => {
@@ -95,15 +102,20 @@ if (!customElements.get('login-view')) {
 
 export function createLoginPage(authVm, navigate) {
     const view = document.createElement('login-view');
+    const onSuccess = () => {
+        showToast('Successful login');
+        // Role routing (S1): admin goes to the admin workspace, everyone else back/home.
+        navigate(session.user.value?.role === 'admin' ? '/admin' : consumeReturnTo());
+    };
+
     view.addEventListener('login-submit', async (event) => {
         const request = authVm.login(event.detail);
         view.setAuthState(authVm.state.value);
         const succeeded = await request;
         view.setAuthState(authVm.state.value);
-        if (succeeded) {
-            // Role routing (S1): admin goes to the admin workspace, everyone else home.
-            navigate(session.user.value?.role === 'admin' ? '/admin' : '/');
-        }
+        if (succeeded) onSuccess();
     });
+
+    bindGoogleAuth({ view, authVm, onSuccess });
     return view;
 }

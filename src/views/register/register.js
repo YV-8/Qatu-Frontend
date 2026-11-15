@@ -1,5 +1,10 @@
 import registerCss from './register.css?inline';
 import { shadowBaseSheet } from '../../styles/shadow-base.js';
+import { session } from '../../viewmodels/session-store.js';
+import { showToast } from '../../core/toast.js';
+import { consumeReturnTo } from '../../core/return-to.js';
+import { createGoogleAuthSection, bindGoogleAuth, authSocialSheet } from '../../core/google-identity.js';
+import { createPasswordField, passwordFieldSheet } from '../../core/password-field.js';
 
 const registerStyleSheet = new CSSStyleSheet();
 registerStyleSheet.replaceSync(registerCss);
@@ -21,7 +26,7 @@ class RegisterView extends HTMLElement {
         intro.textContent = 'Start by buying, then you can become a seller.';
         const notice = document.createElement('p');
         notice.className = 'auth__notice';
-        notice.textContent = 'Demo only: no account is created and credentials are not verified or saved.';
+        notice.textContent = 'Sign up with your email and password or continue with Google.';
 
         const form = document.createElement('form');
         form.className = 'auth__form';
@@ -48,13 +53,12 @@ class RegisterView extends HTMLElement {
         const passwordLabel = document.createElement('label');
         passwordLabel.htmlFor = 'register-password';
         passwordLabel.textContent = 'Password';
-        const password = document.createElement('input');
-        password.id = 'register-password';
-        password.name = 'password';
-        password.type = 'password';
-        password.autocomplete = 'new-password';
-        password.placeholder = '••••••••';
-        password.required = true;
+        const { wrapper: passwordField } = createPasswordField({
+            id: 'register-password',
+            name: 'password',
+            autocomplete: 'new-password',
+            placeholder: '••••••••',
+        });
         const error = document.createElement('p');
         error.className = 'auth__error';
         error.setAttribute('role', 'alert');
@@ -62,12 +66,15 @@ class RegisterView extends HTMLElement {
         const submit = document.createElement('button');
         submit.type = 'submit';
         submit.textContent = 'Create account';
-        form.append(nameLabel, nameInput, emailLabel, email, passwordLabel, password, error, submit);
+        form.append(nameLabel, nameInput, emailLabel, email, passwordLabel, passwordField, error, submit);
+        const googleSection = createGoogleAuthSection(this);
         this.setAuthState = ({ status, error: message }) => {
+            const busy = status === 'submitting';
             error.textContent = message ?? '';
             error.hidden = !message;
-            submit.disabled = status === 'submitting';
-            form.setAttribute('aria-busy', String(status === 'submitting'));
+            submit.disabled = busy;
+            googleSection.setBusy(busy);
+            form.setAttribute('aria-busy', String(busy));
         };
 
         const switchText = document.createElement('p');
@@ -76,9 +83,9 @@ class RegisterView extends HTMLElement {
         loginLink.href = '/login';
         loginLink.textContent = 'Log in';
         switchText.append('Do you already have an account? ', loginLink);
-        card.append(title, intro, notice, form, switchText);
+        card.append(title, intro, notice, form, ...googleSection.elements, switchText);
         page.append(card);
-        this.shadowRoot.adoptedStyleSheets = [shadowBaseSheet, registerStyleSheet];
+        this.shadowRoot.adoptedStyleSheets = [shadowBaseSheet, registerStyleSheet, authSocialSheet, passwordFieldSheet];
         this.shadowRoot.appendChild(page);
 
         form.addEventListener('submit', (event) => {
@@ -105,11 +112,26 @@ if (!customElements.get('register-view')) {
 
 export function createRegisterPage(authVm, navigate) {
     const view = document.createElement('register-view');
+    const onSuccess = () => {
+        showToast('Successful login');
+        navigate(session.user.value?.role === 'admin' ? '/admin' : consumeReturnTo());
+    };
+
     view.addEventListener('register-submit', async (event) => {
         const request = authVm.register(event.detail);
         view.setAuthState(authVm.state.value);
-        if (await request) navigate('/');
+        const succeeded = await request;
         view.setAuthState(authVm.state.value);
+        if (succeeded) onSuccess();
+    });
+
+    bindGoogleAuth({ view, authVm, onSuccess });
+
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            authVm.reset();
+            view.setAuthState(authVm.state.value);
+        }
     });
     return view;
 }

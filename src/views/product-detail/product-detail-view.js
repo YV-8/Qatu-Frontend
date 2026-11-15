@@ -84,7 +84,7 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
   }
 
   /** Detalle completo: migas + galería + información de compra. */
-  function renderReady(product, images) {
+  function renderReady(product, images, isOwnProduct = false) {
     const categories = categoryNamesOf(product.category);
     const primaryCategory = categories[0] || 'Sin categoría';
 
@@ -132,23 +132,34 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
     actions.className = 'product-detail__actions';
 
     const soldOut = product.stock != null && Number(product.stock) === 0;
+    const blockedOwnProduct = Boolean(isOwnProduct);
 
     const stepper = document.createElement('qatu-quantity-stepper');
     if (product.stock != null) stepper.setAttribute('max', String(product.stock));
 
     const addButton = document.createElement('qatu-add-to-cart');
-    addButton.disabled = soldOut;
-    if (soldOut) addButton.title = 'Out of stock';
+    addButton.disabled = soldOut || blockedOwnProduct;
+    if (blockedOwnProduct) addButton.title = 'You cannot buy your own product';
+    else if (soldOut) addButton.title = 'Out of stock';
 
     const hint = document.createElement('p');
     hint.className = 'product-detail__hint text-muted';
     hint.setAttribute('role', 'status');
+    if (blockedOwnProduct) {
+      hint.textContent = 'This is your own product. You cannot add it to your cart.';
+    }
 
     addButton.addEventListener('add-to-cart', () => {
+      if (blockedOwnProduct) {
+        hint.textContent = 'This is your own product. You cannot add it to your cart.';
+        return;
+      }
       const added = onAddToCart?.(product, stepper.value);
 
       if (added === false) {
-        hint.textContent = 'Not enough stock to add that quantity.';
+        if (product?.stock != null) {
+          hint.textContent = 'Not enough stock to add that quantity.';
+        }
         return;
       }
 
@@ -157,8 +168,8 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
       stepper.value = 1;
     });
 
-    // Sin stock no se muestra el selector: no hay nada que elegir
-    if (!soldOut) actions.append(stepper);
+    // Sin stock o producto propio del vendedor no se muestra el selector
+    if (!soldOut && !blockedOwnProduct) actions.append(stepper);
     actions.append(addButton);
     info.append(actions, hint);
 
@@ -206,7 +217,7 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
         content.replaceChildren(renderError(state.error));
         break;
       case DETAIL_STATUS.READY:
-        content.replaceChildren(renderReady(state.product, state.images));
+        content.replaceChildren(renderReady(state.product, state.images, state.isOwnProduct));
         break;
       default:
         // notfound lo maneja el orquestador (navega a la pantalla 404)
