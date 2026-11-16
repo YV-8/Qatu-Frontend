@@ -34,3 +34,7 @@ Desktop.ini
 
 # Cobertura de tests (cuando entre el runner)
 coverage
+
+# Certificados SSL locales (no versionar llaves privadas)
+nginx/certs/*.crt
+nginx/certs/*.key
