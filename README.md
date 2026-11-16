@@ -187,6 +187,72 @@ docker tag qatu-frontend:latest registry.gitlab.com/jala-university1/cohort-5/es
 docker push registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_frontend:latest
 ```
 
+## Docker Compose + Nginx SSL (Local HTTPS)
+
+To serve the frontend over HTTPS on your LAN through an Nginx reverse proxy (`lb` service on port `443`) connected to the frontend container (`web` service on internal port `80`) inside the dedicated `front-end` network, use [`docker-compose.yml`](docker-compose.yml) and [`nginx/nginx.conf`](nginx/nginx.conf).
+
+> **Note on certificates:** Local self-signed certificates (`nginx/certs/*.crt` and `nginx/certs/*.key`) are excluded by `.gitignore` and `.dockerignore`, so every developer must generate their own pair locally before starting Docker Compose.
+
+### 1. Generate a self-signed SSL certificate (each teammate on their own machine)
+
+From the `qatu_frontend` root directory, find your local network IP and generate the certificate in `nginx/certs/`:
+
+```bash
+# 1. Check your local network IP (use the first LAN IP, e.g. 192.168.1.8)
+hostname -I
+
+# 2. Export DOMAIN using that LAN IP (replace if hostname -I prints multiple IPs)
+export DOMAIN=$(hostname -I | awk '{print $1}')
+echo "Using DOMAIN=$DOMAIN"
+
+# 3. Ensure the certs folder exists
+mkdir -p nginx/certs
+
+# 4. Generate server.key and server.crt with Subject Alternative Name (IP + localhost)
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout nginx/certs/server.key \
+  -out nginx/certs/server.crt \
+  -subj "/C=BO/ST=Cochabamba/L=Cochabamba/O=Qatu/OU=Frontend/CN=$DOMAIN" \
+  -addext "subjectAltName = IP:$DOMAIN,DNS:localhost"
+```
+
+*(Optional)* If you want `server_name` in [`nginx/nginx.conf`](nginx/nginx.conf) to explicitly match your teammate's IP, update `server_name <YOUR_IP> localhost;`.
+
+### 2. Start the frontend stack with Docker Compose
+
+Make sure `.env.development` (or your `.env` file) is filled out, then run:
+
+```bash
+docker compose --env-file .env.development up --build -d
+```
+
+- `web` builds [`Dockerfile`](Dockerfile) using the `VITE_*` variables from `--env-file` (no secrets or Google Client ID hardcoded in `Dockerfile`) and serves static files on port `80` inside the `front-end` network.
+- `lb` runs `nginx:alpine` on port `443`, mounting `./nginx/nginx.conf` and `./nginx/certs` as read-only bind mounts and proxying traffic to `http://web:80`.
+
+### 3. Verify and test HTTPS
+
+```bash
+# Verify containers are Up and port 443 is published by lb
+docker compose --env-file .env.development ps
+
+# Verify both web and lb belong to the "front-end" network
+docker network inspect front-end
+
+# Test TLS handshake + reverse proxy using your LAN IP and localhost
+curl -kIv https://$DOMAIN
+curl -kIv https://localhost
+```
+
+In your browser, open `https://<YOUR_LAN_IP>` or `https://localhost`. Because the certificate is self-signed, Chrome/Firefox will display a *"Not secure"* / *"Your connection is not private"* warning—click **Advanced → Proceed** to load the page.
+
+> **Backend API note:** If you want real API requests (`/api/v1/...`) to succeed when browsing from `https://<YOUR_LAN_IP>` or `https://localhost`, the backend must also be running and allow that HTTPS origin in `Cors:AllowedOrigins` (otherwise the browser blocks API calls with a CORS error). For everyday full-stack development, run `npm run dev` on `http://localhost:5173`.
+
+### 4. Stop the Compose stack
+
+```bash
+docker compose down
+```
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -195,3 +261,6 @@ docker push registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m
 | `Faltan variables para "staging"` | Fill in `.env.staging` |
 | `Missing script` | You are outside the project folder; `cd` into `qatu-frontend` |
 | Blank page | Check the browser console and make sure `index.html` has `<div id="app">` |
+| `bind source path does not exist: .../nginx/certs` | Generate `server.crt` and `server.key` first (see Step 1 above) |
+| Browser warns *"Not secure"* / *"Proceed to ..."* on `https://` | Expected for self-signed certificates not issued by a public CA |
+| `blocked by CORS policy` when opening `https://<IP>` | Backend `Cors:AllowedOrigins` only allows `http://localhost:5173` / `127.0.0.1:5173` by default |
