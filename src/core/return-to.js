@@ -20,3 +20,10 @@ export function consumeReturnTo() {
     sessionStorage.removeItem(KEY);
     return isSafe(path) ? path : '/';
 }
+
+/** Clears any stored post-login redirect path (used on logout). */
+export function clearRememberedPage() {
+    if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(KEY);
+    }
+}

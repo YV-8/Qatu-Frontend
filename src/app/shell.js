@@ -29,7 +29,7 @@ export function createShell(app, { badges = {}, navigate } = {}) {
 
     navbar.addEventListener('logout', async () => {
         await authModel.signOut();
-        navigate?.('/login');
+        navigate?.('/', { replace: true });
     });
 
     const sidebarVm = createSidebarVm({ badges });
