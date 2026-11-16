@@ -29,15 +29,23 @@ import { renderAdminDashboard } from '../views/admin/admin-dashboard-view.js';
 import { renderAdminSellerRequests } from '../views/admin/admin-seller-requests-view.js';
 import { renderAdminUsers } from '../views/admin/admin-users-view.js';
 
-// Route metadata consumed by the router guard (S1): session + admin role.
+// Route metadata consumed by the router guard: session + optional allowed roles.
+const AUTH_META = Object.freeze({ requiresAuth: true });
+const BUYER_META = Object.freeze({ requiresAuth: true, roles: ['buyer'] });
+const SELLER_META = Object.freeze({ requiresAuth: true, roles: ['seller'] });
+const SELLER_OR_ADMIN_META = Object.freeze({ requiresAuth: true, roles: ['seller', 'admin'] });
 const ADMIN_META = Object.freeze({ requiresAuth: true, roles: ['admin'] });
-const adminRoute = (handler) => ({ meta: ADMIN_META, handler });
+const guardedRoute = (meta, handler) => ({ meta, handler });
+const adminRoute = (handler) => guardedRoute(ADMIN_META, handler);
 
 export function createRoutes({ mounter, navigate, cartViewModel }) {
     const cartPage = createCartPage(cartViewModel);
     const authVm = createAuthVm();
     authVm.init();
     const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
+    session.user.subscribe((user) => {
+        if (!user) purchaseVm.reset();
+    });
     const addToCart = createAddToCart({ cartViewModel, navigate });
 
     const catalogPage = ({ query } = {}) => {
@@ -130,8 +138,6 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         '/': catalogPage,
         '/products': catalogPage,
         '/dashboard': catalogPage,
-        '/admin/seller-requests': placeholderPage('Seller requests'),
-        '/admin/users': placeholderPage('Manage users'),
 
         '/products/:id': ({ params }) => {
             const viewModel = createProductDetailVm();
@@ -154,7 +160,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             return cartPage;
         },
 
-        '/checkout': () => {
+        '/checkout': guardedRoute(AUTH_META, () => {
             const purchase = purchaseVm.confirm();
             if (!purchase) {
                 navigate('/cart');
@@ -164,9 +170,9 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             const view = document.createElement('purchase-confirmation-view');
             view.purchase = purchase;
             return view;
-        },
+        }),
 
-        '/seller/products': () => {
+        '/seller/products': guardedRoute(SELLER_META, () => {
             const viewModel = createSellerProductsVm();
             return mounter.mount((root) => {
                 const dispose = renderSellerProducts(root, viewModel);
@@ -190,15 +196,15 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                     dispose();
                 };
             });
-        },
+        }),
 
-        '/seller/products/new': () => {
+        '/seller/products/new': guardedRoute(SELLER_META, () => {
             const viewModel = createProductCreateVm();
             return mounter.mount((root) => renderProductCreate(root, viewModel, {
                 onDone: () => navigate('/seller/products'),
             }));
-        },
-        '/seller/products/:id/edit': ({ params }) => {
+        }),
+        '/seller/products/:id/edit': guardedRoute(SELLER_META, ({ params }) => {
             const viewModel = createProductEditVm();
             return mounter.mount((root) => {
                 const disposeView = renderProductEdit(root, viewModel, {
@@ -207,7 +213,7 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                 viewModel.load(params.id);
                 return disposeView;
             });
-        },
+        }),
 
         // Admin workspace (FE-US-20). Guarded by ADMIN_META: no session ->
         // /login, non-admin -> home.
@@ -239,10 +245,10 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         }),
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
-        '/chat': placeholderPage('Chat'),
-        '/notifications': placeholderPage('Notifications'),
-        '/statistics': placeholderPage('Statistics'),
-        '/orders': placeholderPage('Purchase history'),
+        '/chat': guardedRoute(AUTH_META, placeholderPage('Chat')),
+        '/notifications': guardedRoute(AUTH_META, placeholderPage('Notifications')),
+        '/statistics': guardedRoute(SELLER_OR_ADMIN_META, placeholderPage('Statistics')),
+        '/orders': guardedRoute(BUYER_META, placeholderPage('Purchase history')),
         '/auth/callback': () => {
             mounter.clear();
             return createAuthCallbackPage(authVm, navigate);
