@@ -1,30 +1,11 @@
+import { supabase } from '../core/supabase-client.js';
 import { http } from '../core/http-client.js';
 import { setSession, clearSession, getAuthToken, getUser } from '../viewmodels/session-store.js';
 import { USER_ROLES } from '../config/roles.js';
 
-export const DEMO_ACCOUNTS = Object.freeze([
-    Object.freeze({
-        id: 1,
-        name: 'Comprador Qatu',
-        identifier: 'comprador@qatu.demo',
-        password: 'comprador123',
-        role: USER_ROLES.BUYER,
-    }),
-    Object.freeze({
-        id: 2,
-        name: 'Vendedor Qatu',
-        identifier: 'vendedor@qatu.demo',
-        password: 'vendedor123',
-        role: USER_ROLES.SELLER,
-    }),
-    Object.freeze({
-        id: 3,
-        name: 'Administrador Qatu',
-        identifier: 'admin@qatu.demo',
-        password: 'admin123',
-        role: USER_ROLES.ADMIN,
-    }),
-]);
+const OAUTH_ERRORS = Object.freeze({
+    access_denied: 'You cancelled the Google sign-in.',
+});
 
 function requiredText(value, label) {
     const text = String(value ?? '').trim();
@@ -32,67 +13,180 @@ function requiredText(value, label) {
     return text;
 }
 
-/**
- * Normaliza los errores del pipeline de auth.
- * Envelopes: 401/403 -> { error: { code, message, requestId } }; controllers -> { code, message }.
- */
-function toAuthError(error) {
-    const body = error?.data ?? null;
-    const status = error?.status ?? 0;
-    const code = body?.error?.code ?? body?.code ?? error?.code ?? null;
-    const message = body?.error?.message
-        ?? body?.message
-        ?? (status === 401
-            ? 'Invalid email or password.'
-            : status === 0
-                ? 'Unable to reach the server. Please try again.'
-                : `Request failed (${status}).`);
-    const normalized = new Error(message);
-    normalized.code = code;
-    normalized.status = status;
-    return normalized;
+function validEmail(value) {
+    const email = requiredText(value, 'Email');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error('Please enter a valid email address.');
+    }
+    return email;
+}
+
+function normalizeRole(role) {
+    const normalized = String(role ?? '').trim().toLowerCase();
+    return Object.values(USER_ROLES).includes(normalized) ? normalized : USER_ROLES.BUYER;
+}
+
+function cleanName(candidate, email) {
+    const text = String(candidate ?? '').trim();
+    if (!text) return '';
+    if (text.includes('@')) return text.split('@')[0].trim();
+    return text;
+}
+
+function isEmailDerivedName(candidate, email) {
+    const text = String(candidate ?? '').trim();
+    if (!text || text.includes('@')) return true;
+    const prefix = String(email ?? '').split('@')[0]?.trim().toLowerCase();
+    return Boolean(prefix) && text.toLowerCase() === prefix;
+}
+
+function mapSupabaseUser(user) {
+    const meta = user.user_metadata ?? {};
+    const rawMetaName = meta.full_name ?? meta.name ?? '';
+    const cleanedMetaName = cleanName(rawMetaName, user.email);
+    return {
+        id: user.id,
+        externalId: user.id,
+        name: cleanedMetaName || 'User',
+        hasExplicitName: Boolean(cleanedMetaName && !isEmailDerivedName(cleanedMetaName, user.email)),
+        email: user.email ?? '',
+        avatar: meta.avatar_url ?? null,
+        role: USER_ROLES.BUYER,
+    };
+}
+
+function mergeSessionUser(supabaseUser) {
+    const mapped = mapSupabaseUser(supabaseUser);
+    const current = getUser();
+    if (current && current.externalId === supabaseUser.id) {
+        return {
+            ...mapped,
+            id: current.id ?? mapped.id,
+            name: mapped.hasExplicitName ? mapped.name : (current.name ?? mapped.name),
+            hasExplicitName: mapped.hasExplicitName || Boolean(current.hasExplicitName),
+            role: current.role ?? mapped.role,
+        };
+    }
+    return mapped;
+}
+
+function readOAuthError() {
+    const query = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const read = (key) => query.get(key) ?? hash.get(key);
+    const code = read('error');
+    if (!code) return null;
+    return OAUTH_ERRORS[code] ?? read('error_description') ?? 'Google sign-in failed.';
+}
+
+async function applySupabaseSession(sessionData) {
+    if (!sessionData?.access_token || !sessionData?.user) {
+        clearSession();
+        return null;
+    }
+    setSession({
+        token: sessionData.access_token,
+        user: mergeSessionUser(sessionData.user),
+    });
+    return authModel.hydrate();
 }
 
 export const authModel = {
-    /**
-     * Login real: POST /auth/login { email, password } -> { token, user }.
-     * Mantiene el usuario y el JWT en memoria durante la sesión.
-     * @returns {Promise<Object>} El usuario de la respuesta.
-     */
     async login(credentials = {}) {
-        const email = requiredText(credentials.email ?? credentials.identifier, 'Email');
+        const email = validEmail(credentials.email ?? credentials.identifier);
         const password = requiredText(credentials.password, 'Password');
 
-        let data;
-        try {
-            data = await http.post('/auth/login', { email, password });
-        } catch (error) {
-            throw toAuthError(error);
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw new Error(error.message);
+        if (!data.session?.access_token || !data.user) {
+            throw new Error('Could not sign in. Please try again.');
         }
 
-        const token = data?.token;
-        const user = data?.user;
-        if (!token || !user) {
-            throw new Error('Login failed: the server response was incomplete.');
-        }
-
-        return setSession({ token, user });
+        return applySupabaseSession(data.session);
     },
 
-    /**
-     * /auth/register does not exist in the backend yet (out of scope for
-     * FE-US-20); the current demo sign-up is kept so the existing flow works.
-     */
-    register(credentials = {}) {
+    async register(credentials = {}) {
         const name = requiredText(credentials.name, 'Name');
-        requiredText(credentials.email, 'Email');
-        requiredText(credentials.password, 'Password');
-        return { id: 1, name, role: USER_ROLES.BUYER };
+        const email = validEmail(credentials.email);
+        const password = requiredText(credentials.password, 'Password');
+        if (password.length < 6) {
+            throw new Error('Password must be at least 6 characters.');
+        }
+
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: name } },
+        });
+        if (error) throw new Error(error.message);
+        if (!data.session?.access_token || !data.user) {
+            throw new Error('Account created! Please check your email to confirm your account.');
+        }
+
+        return applySupabaseSession(data.session);
+    },
+
+    async signInWithGoogleToken(token, nonce) {
+        const { data, error } = await supabase.auth.signInWithIdToken({
+            provider: 'google',
+            token,
+            ...(nonce ? { nonce } : {}),
+        });
+        if (error) throw new Error(error.message);
+        if (!data.session?.access_token || !data.user) {
+            throw new Error('Google sign-in failed. Please try again.');
+        }
+
+        return applySupabaseSession(data.session);
+    },
+
+    async signInWithGoogle() {
+        const { error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: `${window.location.origin}/auth/callback` },
+        });
+        if (error) throw new Error(error.message);
+    },
+
+    async completeOAuthCallback() {
+        const oauthError = readOAuthError();
+        if (oauthError) throw new Error(oauthError);
+        const { data, error } = await supabase.auth.getSession();
+        if (error || !data.session) {
+            throw new Error('Google sign-in failed. Please try again.');
+        }
+        return applySupabaseSession(data.session);
+    },
+
+    async restoreSession() {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) return null;
+        return applySupabaseSession(data.session);
+    },
+
+    onAuthChange(callback) {
+        const { data } = supabase.auth.onAuthStateChange((_event, sessionData) => {
+            if (!sessionData) {
+                clearSession();
+                callback?.(null);
+                return;
+            }
+            applySupabaseSession(sessionData).then((user) => callback?.(user));
+        });
+        return () => data.subscription.unsubscribe();
+    },
+
+    async signOut() {
+        try {
+            await supabase.auth.signOut();
+        } finally {
+            clearSession();
+        }
     },
 
     /**
-     * Actualiza el usuario en memoria con GET /me.
-     * 401 -> limpia la sesión; sin red o error de servidor -> conserva la sesión actual.
+     * Hydrates the in-memory user profile and role from GET /api/v1/me.
+     * 401 -> clears the session; network/server error -> preserves the current session.
      */
     async hydrate() {
         const current = getUser();
@@ -101,11 +195,16 @@ export const authModel = {
         try {
             const me = await http.get('/me');
             if (getUser() !== current) return getUser();
+            const meName = String(me?.displayName ?? '').trim();
+            const useCurrentName = current.hasExplicitName && isEmailDerivedName(meName, current.email);
+            const resolvedName = useCurrentName
+                ? current.name
+                : (cleanName(meName, current.email) || current.name);
             const user = {
                 ...current,
                 id: me?.userId ?? current.id,
-                name: me?.displayName ?? current.name,
-                role: me?.role ?? current.role,
+                name: resolvedName,
+                role: normalizeRole(me?.role ?? current.role),
             };
             return setSession({ token, user });
         } catch (error) {
@@ -115,32 +214,6 @@ export const authModel = {
                 return null;
             }
             return getUser();
-        }
-    },
-
-    /**
-     * Hidratación de sesión al arrancar: GET /me con el Bearer guardado.
-     * 401 -> limpia la sesión; sin red o error de servidor -> conserva la sesión cacheada.
-     */
-    async hydrate() {
-        if (!getAuthToken()) return null;
-        try {
-            const me = await http.get('/me');
-            const current = session.user.value ?? {};
-            const user = {
-                ...current,
-                id: me?.userId ?? current.id,
-                name: me?.displayName ?? current.name,
-                role: me?.role ?? current.role,
-            };
-            setSession({ token: getAuthToken(), user });
-            return user;
-        } catch (error) {
-            if (error?.status === 401) {
-                clearSession();
-                return null;
-            }
-            return session.user.value;
         }
     },
 };

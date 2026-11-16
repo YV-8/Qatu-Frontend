@@ -36,11 +36,15 @@ export function imagesOf(product) {
  *   `productModel.getById`.
  * @returns {{state: Observable, load: Function}}
  */
-export function createProductDetailVm({ getProduct = productModel.getById } = {}) {
+export function createProductDetailVm({
+  getProduct = productModel.getById,
+  checkOwnProduct = productModel.isOwnProduct,
+} = {}) {
   const state = new Observable({
     status: DETAIL_STATUS.LOADING,
     product: null,
     images: [],
+    isOwnProduct: false,
     error: null,
   });
 
@@ -60,14 +64,18 @@ export function createProductDetailVm({ getProduct = productModel.getById } = {}
   async function load(productId) {
     currentId = productId;
     const requestId = ++latestRequest;
-    state.set({ ...state.value, status: DETAIL_STATUS.LOADING, error: null });
+    state.set({ ...state.value, status: DETAIL_STATUS.LOADING, isOwnProduct: false, error: null });
     try {
-      const product = await getProduct(productId);
+      const [product, isOwnProduct] = await Promise.all([
+        getProduct(productId),
+        Promise.resolve(checkOwnProduct?.(productId)).catch(() => false),
+      ]);
       if (requestId !== latestRequest) return;
       state.set({
         status: DETAIL_STATUS.READY,
         product,
         images: imagesOf(product),
+        isOwnProduct: Boolean(isOwnProduct),
         error: null,
       });
     } catch (error) {
@@ -80,6 +88,7 @@ export function createProductDetailVm({ getProduct = productModel.getById } = {}
         status: notFound ? DETAIL_STATUS.NOT_FOUND : DETAIL_STATUS.ERROR,
         product: null,
         images: [],
+        isOwnProduct: false,
         error: notFound ? null : message,
       });
     }

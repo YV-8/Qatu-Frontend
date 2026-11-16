@@ -17,5 +17,6 @@ export const env = Object.freeze({
     supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
     supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
     supabaseStorageBucket: import.meta.env.VITE_SUPABASE_STORAGE_BUCKET,
+    googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '',
     debug: import.meta.env.VITE_ENABLE_DEBUG_LOGS === 'true',
 });

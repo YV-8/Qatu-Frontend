@@ -5,7 +5,8 @@ import { createServer } from 'vite';
 const vite = await createServer({
     configFile: false,
     envDir: false,
-    server: { middlewareMode: true },
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     define: {
         'import.meta.env': JSON.stringify({
             VITE_APP_ENV: 'test',
@@ -19,6 +20,7 @@ const vite = await createServer({
 after(() => vite.close());
 
 const { http } = await vite.ssrLoadModule('/src/core/http-client.js');
+const { supabase } = await vite.ssrLoadModule('/src/core/supabase-client.js');
 const { authModel } = await vite.ssrLoadModule('/src/models/auth-model.js');
 const { createAuthVm } = await vite.ssrLoadModule('/src/viewmodels/auth-vm.js');
 const { session, getUser, getAuthToken, getBuyerAuthToken, setSession, clearSession, clearLegacySession } =
@@ -34,10 +36,19 @@ test('el login conserva usuario y token solo en memoria y limpia la sesión ante
             setItem: (key, value) => values.set(key, value),
         },
     });
-    const post = http.post;
-    http.post = async () => ({ token: 'test-token', user: { id: 7, role: 'admin' } });
+    const signInWithPassword = supabase.auth.signInWithPassword;
+    const get = http.get;
+    supabase.auth.signInWithPassword = async () => ({
+        data: {
+            session: { access_token: 'test-token', user: { id: 'sub-7', email: 'admin@example.test' } },
+            user: { id: 'sub-7', email: 'admin@example.test' },
+        },
+        error: null,
+    });
+    http.get = async () => ({ userId: 7, displayName: 'Admin', role: 'admin' });
     t.after(() => {
-        http.post = post;
+        supabase.auth.signInWithPassword = signInWithPassword;
+        http.get = get;
         clearSession();
         if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor);
         else delete globalThis.localStorage;
@@ -48,7 +59,9 @@ test('el login conserva usuario y token solo en memoria y limpia la sesión ante
 
     const vm = createAuthVm();
     assert.equal(await vm.login({ email: 'admin@example.test', password: 'test' }), true);
-    assert.deepEqual(getUser(), { id: 7, role: 'admin', token: 'test-token' });
+    assert.equal(getUser()?.id, 7);
+    assert.equal(getUser()?.role, 'admin');
+    assert.equal(getUser()?.token, 'test-token');
     assert.equal(getAuthToken(), 'test-token');
     assert.equal(values.size, 0);
 
@@ -57,14 +70,14 @@ test('el login conserva usuario y token solo en memoria y limpia la sesión ante
     assert.equal(getAuthToken(), null);
 });
 
-test('el proveedor de imágenes solo devuelve el token de un comprador', (t) => {
+test('el proveedor de imágenes solo devuelve el token de un vendedor', (t) => {
     t.after(clearSession);
     assert.equal(getBuyerAuthToken(), null);
 
     setSession({ token: 'buyer-token', user: { role: 'buyer' } });
-    assert.equal(getBuyerAuthToken(), 'buyer-token');
-    setSession({ token: 'seller-token', user: { role: 'seller' } });
     assert.equal(getBuyerAuthToken(), null);
+    setSession({ token: 'seller-token', user: { role: 'seller' } });
+    assert.equal(getBuyerAuthToken(), 'seller-token');
     setSession({ token: 'admin-token', user: { role: 'admin' } });
     assert.equal(getBuyerAuthToken(), null);
     clearSession();
@@ -72,13 +85,24 @@ test('el proveedor de imágenes solo devuelve el token de un comprador', (t) => 
 });
 
 test('una respuesta de hidratación pendiente no restaura la sesión tras cerrar sesión', async (t) => {
-    const post = http.post;
+    const signInWithPassword = supabase.auth.signInWithPassword;
     const get = http.get;
-    http.post = async () => ({ token: 'test-token', user: { id: 7, role: 'admin' } });
+    supabase.auth.signInWithPassword = async () => ({
+        data: {
+            session: { access_token: 'test-token', user: { id: 'sub-7', email: 'admin@example.test' } },
+            user: { id: 'sub-7', email: 'admin@example.test' },
+        },
+        error: null,
+    });
     let resolveRequest;
-    http.get = () => new Promise((resolve) => { resolveRequest = resolve; });
+    let callCount = 0;
+    http.get = () => {
+        callCount += 1;
+        if (callCount === 1) return Promise.resolve({ userId: 7, role: 'admin' });
+        return new Promise((resolve) => { resolveRequest = resolve; });
+    };
     t.after(() => {
-        http.post = post;
+        supabase.auth.signInWithPassword = signInWithPassword;
         http.get = get;
         clearSession();
     });

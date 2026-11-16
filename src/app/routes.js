@@ -1,4 +1,6 @@
 import { createCatalogVm } from '../viewmodels/catalog-vm.js';
+import { getActiveSellerKey } from '../models/product-model.js';
+import { session } from '../viewmodels/session-store.js';
 import { createProductDetailVm, DETAIL_STATUS } from '../viewmodels/product-detail-vm.js';
 import { renderCatalog } from '../views/catalog/catalog-view.js';
 import { renderProductDetail } from '../views/product-detail/product-detail-view.js';
@@ -19,6 +21,7 @@ import { createCartPage } from '../views/cart/cart-view.js';
 import { createAuthVm } from '../viewmodels/auth-vm.js';
 import { createLoginPage } from '../views/login/login.js';
 import { createRegisterPage } from '../views/register/register.js';
+import { createAuthCallbackPage } from '../views/auth-callback/auth-callback.js';
 import { createAdminDashboardVm } from '../viewmodels/admin-dashboard-vm.js';
 import { createAdminSellerRequestsVm } from '../viewmodels/admin-seller-requests-vm.js';
 import { createAdminUsersVm } from '../viewmodels/admin-users-vm.js';
@@ -33,6 +36,7 @@ const adminRoute = (handler) => ({ meta: ADMIN_META, handler });
 export function createRoutes({ mounter, navigate, cartViewModel }) {
     const cartPage = createCartPage(cartViewModel);
     const authVm = createAuthVm();
+    authVm.init();
     const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
     const addToCart = createAddToCart({ cartViewModel, navigate });
 
@@ -103,9 +107,17 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
                     });
                 },
             });
+            let lastSellerKey = getActiveSellerKey();
+            const unsubscribeSession = session.user.subscribe(() => {
+                const nextSellerKey = getActiveSellerKey();
+                if (nextSellerKey === lastSellerKey) return;
+                lastSellerKey = nextSellerKey;
+                viewModel.load(1);
+            });
             viewModel.load(page);
 
             return () => {
+                unsubscribeSession();
                 dispose();
             };
         });
@@ -158,8 +170,25 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
             const viewModel = createSellerProductsVm();
             return mounter.mount((root) => {
                 const dispose = renderSellerProducts(root, viewModel);
-                viewModel.load();
-                return dispose;
+                let loadedForSeller = null;
+                const syncSellerProducts = () => {
+                    const user = session.user.value;
+                    if (!user) return;
+                    if (user.role !== 'seller') {
+                        navigate('/');
+                        return;
+                    }
+                    const key = user.sellerId ?? user.id ?? user.externalId ?? 'seller';
+                    if (key === loadedForSeller) return;
+                    loadedForSeller = key;
+                    viewModel.load();
+                };
+                const unsubscribeSession = session.user.subscribe(syncSellerProducts);
+                syncSellerProducts();
+                return () => {
+                    unsubscribeSession();
+                    dispose();
+                };
             });
         },
 
@@ -214,6 +243,10 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         '/notifications': placeholderPage('Notifications'),
         '/statistics': placeholderPage('Statistics'),
         '/orders': placeholderPage('Purchase history'),
+        '/auth/callback': () => {
+            mounter.clear();
+            return createAuthCallbackPage(authVm, navigate);
+        },
         '/login': () => {
             mounter.clear();
             return createLoginPage(authVm, navigate);

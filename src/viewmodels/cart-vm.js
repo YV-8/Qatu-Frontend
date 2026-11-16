@@ -1,7 +1,15 @@
 import { Observable } from '../core/observable.js';
 import { CartModel } from '../models/cart.model.js';
+import { session } from './session-store.js';
 
-export function createCartViewModel({ model = new CartModel() } = {}) {
+function resolveCartUserId(user) {
+  return user?.externalId ?? user?.id ?? null;
+}
+
+export function createCartViewModel({
+  userObservable = session.user,
+  model = new CartModel(null, { userId: resolveCartUserId(userObservable?.value) }),
+} = {}) {
   const snapshot = () => ({
     items: model.items,
     itemCount: model.itemCount,
@@ -15,6 +23,12 @@ export function createCartViewModel({ model = new CartModel() } = {}) {
     state.set(snapshot());
     count.set(model.itemCount);
   }
+
+  const unsubscribeUser = userObservable?.subscribe?.((user) => {
+    if (model.setUser?.(resolveCartUserId(user))) {
+      updateState();
+    }
+  }) ?? (() => {});
 
   function handleAction({ action, id }) {
     switch (action) {
@@ -49,5 +63,5 @@ export function createCartViewModel({ model = new CartModel() } = {}) {
     return summary;
   }
 
-  return { state, count, handleAction, addItem, checkout };
+  return { state, count, handleAction, addItem, checkout, dispose: unsubscribeUser };
 }

@@ -61,7 +61,7 @@
 
 .auth__form input + label { margin-top: var(--space-4); }
 
-.auth__form button {
+.auth__form button[type="submit"] {
   margin-top: var(--space-6);
   padding: var(--space-3);
   color: var(--color-text-inverse);
@@ -71,7 +71,7 @@
   font-weight: var(--weight-semibold);
 }
 
-.auth__form button:hover { background: var(--gray-700); }
+.auth__form button[type="submit"]:hover { background: var(--gray-700); }
 
 .auth__error {
   margin-top: var(--space-3);

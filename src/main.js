@@ -6,7 +6,6 @@ import { createShell } from './app/shell.js';
 import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
 import { session, clearLegacySession, getBuyerAuthToken } from './viewmodels/session-store.js';
-import { authModel } from './models/auth-model.js';
 import { setImageStorageAccessTokenProvider } from './models/image-storage-model.js';
 
 /**
@@ -47,9 +46,6 @@ session.user.subscribe((user) => {
 });
 
 router.start();
-
-// Async hydration: GET /me validates the stored token (401 clears the session).
-authModel.hydrate();
 
 if (env.debug) {
   console.log('[Qatu] env loaded:', env.appEnv);

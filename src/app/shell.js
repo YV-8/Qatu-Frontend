@@ -2,7 +2,7 @@ import '../components/navbar/navbar.js';
 import '../components/sidebar/sidebar.js';
 import { createNavbarVm } from '../viewmodels/navbar-vm.js';
 import { createSidebarVm } from '../viewmodels/sidebar-vm.js';
-import { clearSession } from '../viewmodels/session-store.js';
+import { authModel } from '../models/auth-model.js';
 import { USER_ROLES } from '../config/roles.js';
 
 export function createShell(app, { badges = {}, navigate } = {}) {
@@ -27,9 +27,8 @@ export function createShell(app, { badges = {}, navigate } = {}) {
     updateAccount(navbarVm.state.value);
     navbarVm.state.subscribe(updateAccount);
 
-    navbar.addEventListener('logout', () => {
-        // Clear the in-memory session and UI state.
-        clearSession();
+    navbar.addEventListener('logout', async () => {
+        await authModel.signOut();
         navigate?.('/login');
     });
 
