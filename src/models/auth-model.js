@@ -1,6 +1,7 @@
 import { supabase } from '../core/supabase-client.js';
 import { http } from '../core/http-client.js';
-import { setSession, clearSession, getAuthToken, getUser } from '../viewmodels/session-store.js';
+import { setSession, clearSession, clearLegacySession, getAuthToken, getUser } from '../viewmodels/session-store.js';
+import { clearRememberedPage } from '../core/return-to.js';
 import { USER_ROLES } from '../config/roles.js';
 
 const OAUTH_ERRORS = Object.freeze({
@@ -181,6 +182,8 @@ export const authModel = {
             await supabase.auth.signOut();
         } finally {
             clearSession();
+            clearLegacySession();
+            clearRememberedPage();
         }
     },
 

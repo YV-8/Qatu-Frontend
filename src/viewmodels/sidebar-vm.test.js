@@ -103,7 +103,7 @@ test('el tema sigue la sesión y vuelve al comprador al cerrar sesión', async (
         const { createShell } = await vite.ssrLoadModule('/src/app/shell.js');
         setGlobal('window', { location: { pathname: '/' }, addEventListener() {} });
         const destinations = [];
-        createShell(createElement('app'), { navigate: (url) => destinations.push(url) });
+        createShell(createElement('app'), { navigate: (url, options) => destinations.push({ url, options }) });
         assert.equal(document.documentElement.dataset.role, 'buyer');
 
         session.user.set({ role: 'seller' });
@@ -116,7 +116,7 @@ test('el tema sigue la sesión y vuelve al comprador al cerrar sesión', async (
         await supabase.auth.stopAutoRefresh?.();
         assert.equal(document.documentElement.dataset.role, 'buyer');
         assert.equal(session.user.value, null);
-        assert.deepEqual(destinations, ['/login']);
+        assert.deepEqual(destinations, [{ url: '/', options: { replace: true } }]);
     } finally {
         for (const [name, descriptor] of saved) {
             if (descriptor) Object.defineProperty(globalThis, name, descriptor);

@@ -20,5 +20,9 @@ export function createPurchaseConfirmationVm({ cartViewModel }) {
     return purchase;
   }
 
-  return { state, confirm };
+  function reset() {
+    state.set({ purchase: null });
+  }
+
+  return { state, confirm, reset };
 }

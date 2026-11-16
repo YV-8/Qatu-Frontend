@@ -114,7 +114,7 @@ const { productModel, invalidateOwnProductsCache } =
 const { productsService } = await viteWithClientId.ssrLoadModule('/src/models/products-service.js');
 const { sellerProductsModel } =
     await viteWithClientId.ssrLoadModule('/src/models/seller-products-model.js');
-const { setSession, clearSession } =
+const { session, setSession, clearSession } =
     await viteWithClientId.ssrLoadModule('/src/viewmodels/session-store.js');
 const { USER_ROLES } = await viteWithClientId.ssrLoadModule('/src/config/roles.js');
 
@@ -325,5 +325,126 @@ test('el navbar prioriza el nombre real del perfil de Supabase por encima del pr
     assert.equal(navbarVm.state.value.userName, 'Marcela Perez');
     assert.equal(navbarVm.state.value.role, 'seller');
     navbarVm.dispose();
+});
+
+test('logout limpia sesión local e IAM, regresa al catálogo y bloquea rutas privadas al pulsar Back', async (t) => {
+    const originalSignOut = supabase.auth.signOut;
+    const originalStorage = globalThis.localStorage;
+    const originalSessionStorage = globalThis.sessionStorage;
+    const originalWindow = globalThis.window;
+
+    let iamSignOutCalls = 0;
+    supabase.auth.signOut = async () => {
+        iamSignOutCalls += 1;
+        return { error: null };
+    };
+
+    const localMap = new Map([['qatu:session', 'legacy-token']]);
+    const sessionMap = new Map([['qatu.auth.returnTo', '/orders']]);
+    globalThis.localStorage = {
+        getItem: (k) => (localMap.has(k) ? localMap.get(k) : null),
+        setItem: (k, v) => localMap.set(k, String(v)),
+        removeItem: (k) => localMap.delete(k),
+        clear: () => localMap.clear(),
+    };
+    globalThis.sessionStorage = {
+        getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+        setItem: (k, v) => sessionMap.set(k, String(v)),
+        removeItem: (k) => sessionMap.delete(k),
+    };
+
+    let currentPath = '/orders';
+    const historyCalls = [];
+    const popstateHandlers = [];
+    globalThis.window = {
+        location: {
+            get pathname() { return currentPath; },
+            search: '',
+            hash: '',
+            origin: 'http://localhost:5173',
+        },
+        history: {
+            pushState: (_s, _t, path) => { currentPath = path; historyCalls.push({ method: 'push', path }); },
+            replaceState: (_s, _t, path) => { currentPath = path; historyCalls.push({ method: 'replace', path }); },
+        },
+        addEventListener: (type, fn) => { if (type === 'popstate') popstateHandlers.push(fn); },
+        dispatchEvent: () => true,
+        setInterval: (...args) => globalThis.setInterval(...args),
+        clearInterval: (...args) => globalThis.clearInterval(...args),
+    };
+
+    t.after(() => {
+        supabase.auth.signOut = originalSignOut;
+        globalThis.localStorage = originalStorage;
+        globalThis.sessionStorage = originalSessionStorage;
+        globalThis.window = originalWindow;
+        clearSession();
+    });
+
+    const { Router } = await viteWithClientId.ssrLoadModule('/src/core/router.js');
+    const { createPurchaseConfirmationVm } =
+        await viteWithClientId.ssrLoadModule('/src/viewmodels/purchase-confirmation-vm.js');
+
+    const outlet = new MockElement('div');
+    let privateRenderedCount = 0;
+    const purchaseVm = createPurchaseConfirmationVm({
+        cartViewModel: { checkout: () => ({ total: 50, itemCount: 1 }) },
+    });
+    purchaseVm.confirm();
+    assert.ok(purchaseVm.state.value.purchase !== null);
+
+    setSession({
+        token: 'buyer-jwt',
+        user: { id: 1, externalId: 'ext-1', name: 'Ana', role: USER_ROLES.BUYER },
+    });
+
+    const router = new Router(
+        {
+            '/': () => new MockElement('catalog-view'),
+            '/login': () => new MockElement('login-view'),
+            '/orders': {
+                meta: { requiresAuth: true, roles: ['buyer'] },
+                handler: () => {
+                    privateRenderedCount += 1;
+                    return new MockElement('orders-view');
+                },
+            },
+        },
+        outlet,
+        {
+            guard: ({ meta }) => {
+                if (!meta) return null;
+                const user = session.user.value;
+                if (!user) return '/login';
+                if (meta.roles?.length && !meta.roles.includes(user.role)) return '/';
+                return null;
+            },
+        },
+    );
+
+    const originalAddDocListener = globalThis.document.addEventListener;
+    globalThis.document.addEventListener = () => {};
+    router.start();
+    globalThis.document.addEventListener = originalAddDocListener;
+    assert.equal(privateRenderedCount, 1);
+
+    await authModel.signOut();
+    purchaseVm.reset();
+    router.navigate('/', { replace: true });
+
+    assert.equal(iamSignOutCalls, 1);
+    assert.equal(session.user.value, null);
+    assert.equal(purchaseVm.state.value.purchase, null);
+    assert.equal(localMap.has('qatu:session'), false);
+    assert.equal(sessionMap.has('qatu.auth.returnTo'), false);
+    assert.equal(currentPath, '/');
+
+    // Simula el botón "Back" del navegador volviendo a /orders tras cerrar sesión
+    currentPath = '/orders';
+    for (const handler of popstateHandlers) handler();
+
+    assert.equal(currentPath, '/login');
+    assert.equal(privateRenderedCount, 1);
+    assert.equal(outlet.children[0]?.tagName, 'LOGIN-VIEW');
 });
 
