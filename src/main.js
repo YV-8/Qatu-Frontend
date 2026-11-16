@@ -27,22 +27,27 @@ clearLegacySession();
 const cartViewModel = createCartViewModel();
 const { outlet } = createShell(document.querySelector('#app'), {
   badges: { cart: cartViewModel.count },
-  navigate: (url) => router.navigate(url),
+  navigate: (url, options) => router.navigate(url, options),
 });
 const mounter = createViewMounter();
 
 const router = new Router(
-  createRoutes({ mounter, navigate: (url) => router.navigate(url), cartViewModel }),
+  createRoutes({ mounter, navigate: (url, options) => router.navigate(url, options), cartViewModel }),
   outlet,
   { guard: routeGuard },
 );
 
-// Leaving the session while on an admin route must leave the admin workspace too.
-session.user.subscribe((user) => {
-    const path = window.location.pathname;
-    if (!path.startsWith('/admin')) return;
-    if (!user) router.navigate('/login', { replace: true });
-    else if (user.role !== 'admin') router.navigate('/', { replace: true });
+// Leaving the session or changing role while on a private route must leave that workspace immediately.
+session.user.subscribe(() => {
+    const matched = router.match(window.location.pathname);
+    if (!matched?.meta) return;
+    const redirect = routeGuard({ meta: matched.meta });
+    if (redirect) router.navigate(redirect, { replace: true });
+});
+
+// Re-run guard when restored from browser back-forward cache so logged-out Back never exposes private DOM.
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) router.render();
 });
 
 router.start();
