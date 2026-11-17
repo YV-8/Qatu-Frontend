@@ -11,11 +11,14 @@ function isSafe(path) {
 /**hook del router, ignore auth pages,
  * so the saved page is the last "real" page visited.*/
 export function rememberPage(path) {
-    if (isSafe(path)) sessionStorage.setItem(KEY, path);
+    if (typeof sessionStorage !== 'undefined' && isSafe(path)) {
+        sessionStorage.setItem(KEY, path);
+    }
 }
 
 /** final login read only once. If there is nothing, return to '/'.*/
 export function consumeReturnTo() {
+    if (typeof sessionStorage === 'undefined') return '/';
     const path = sessionStorage.getItem(KEY);
     sessionStorage.removeItem(KEY);
     return isSafe(path) ? path : '/';
