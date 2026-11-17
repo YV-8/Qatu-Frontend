@@ -448,3 +448,198 @@ test('logout limpia sesión local e IAM, regresa al catálogo y bloquea rutas pr
     assert.equal(outlet.children[0]?.tagName, 'LOGIN-VIEW');
 });
 
+test('FE-US-06: ante 401 renueva silenciosamente una sola vez y reintenta peticiones concurrentes sin que el usuario lo note', async (t) => {
+    const { httpClient, setAuthLifecycleHandlers } =
+        await viteWithClientId.ssrLoadModule('/src/core/http-client.js');
+    const originalAdapter = httpClient.defaults.adapter;
+
+    let refreshCalls = 0;
+    let expiredCalls = 0;
+    const seenAuthHeaders = [];
+
+    const axios401 = (config, data) => Promise.reject(Object.assign(new Error('401'), {
+        isAxiosError: true,
+        config,
+        response: { status: 401, statusText: 'Unauthorized', headers: {}, config, data },
+    }));
+
+    httpClient.defaults.adapter = async (config) => {
+        seenAuthHeaders.push({ url: config.url, auth: config.headers?.Authorization });
+        if (config.headers?.Authorization === 'Bearer expired-jwt') {
+            return axios401(config, { message: 'Token expired' });
+        }
+        return {
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config,
+            data: { ok: true, url: config.url },
+        };
+    };
+
+    setAuthLifecycleHandlers({
+        refresh: async () => {
+            refreshCalls += 1;
+            setSession({
+                token: 'fresh-jwt',
+                user: { id: 1, externalId: 'ext-1', name: 'Ana', role: USER_ROLES.BUYER },
+            });
+            return 'fresh-jwt';
+        },
+        onExpired: () => { expiredCalls += 1; },
+    });
+
+    t.after(() => {
+        httpClient.defaults.adapter = originalAdapter;
+        setAuthLifecycleHandlers({});
+        clearSession();
+    });
+
+    setSession({
+        token: 'expired-jwt',
+        user: { id: 1, externalId: 'ext-1', name: 'Ana', role: USER_ROLES.BUYER },
+    });
+
+    const [resA, resB] = await Promise.all([
+        http.get('/orders'),
+        http.get('/notifications'),
+    ]);
+
+    assert.deepEqual(resA, { ok: true, url: '/orders' });
+    assert.deepEqual(resB, { ok: true, url: '/notifications' });
+    assert.equal(refreshCalls, 1);
+    assert.equal(expiredCalls, 0);
+    assert.equal(seenAuthHeaders.length, 4);
+    assert.equal(seenAuthHeaders.filter((item) => item.auth === 'Bearer fresh-jwt').length, 2);
+});
+
+test('FE-US-06: un 401 no genera bucles, reintenta una única vez y dispara expiración si vuelve a fallar', async (t) => {
+    const { httpClient, setAuthLifecycleHandlers } =
+        await viteWithClientId.ssrLoadModule('/src/core/http-client.js');
+    const originalAdapter = httpClient.defaults.adapter;
+
+    let attempts = 0;
+    let refreshCalls = 0;
+    let expiredCalls = 0;
+
+    httpClient.defaults.adapter = async (config) => {
+        attempts += 1;
+        return Promise.reject(Object.assign(new Error('401'), {
+            isAxiosError: true,
+            config,
+            response: {
+                status: 401,
+                statusText: 'Unauthorized',
+                headers: {},
+                config,
+                data: { message: 'Still unauthorized' },
+            },
+        }));
+    };
+
+    setAuthLifecycleHandlers({
+        refresh: async () => {
+            refreshCalls += 1;
+            return 'fresh-jwt-still-rejected';
+        },
+        onExpired: () => {
+            expiredCalls += 1;
+        },
+    });
+
+    t.after(() => {
+        httpClient.defaults.adapter = originalAdapter;
+        setAuthLifecycleHandlers({});
+        clearSession();
+    });
+
+    setSession({
+        token: 'expired-jwt',
+        user: { id: 2, externalId: 'ext-2', name: 'Luis', role: USER_ROLES.BUYER },
+    });
+
+    await assert.rejects(
+        () => http.get('/orders'),
+        (err) => err?.status === 401,
+    );
+    await Promise.resolve();
+
+    assert.equal(attempts, 2);
+    assert.equal(refreshCalls, 1);
+    assert.equal(expiredCalls, 1);
+});
+
+test('FE-US-06: si no se puede renovar, informa, cierra sesión local/IAM y redirige a /login conservando el return path', async (t) => {
+    const { httpClient, setAuthLifecycleHandlers } =
+        await viteWithClientId.ssrLoadModule('/src/core/http-client.js');
+    const { rememberPage, consumeReturnTo } =
+        await viteWithClientId.ssrLoadModule('/src/core/return-to.js');
+
+    const originalAdapter = httpClient.defaults.adapter;
+    const originalRefreshSession = supabase.auth.refreshSession;
+    const originalSignOut = supabase.auth.signOut;
+    const originalSessionStorage = globalThis.sessionStorage;
+
+    const sessionMap = new Map();
+    globalThis.sessionStorage = {
+        getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+        setItem: (k, v) => sessionMap.set(k, String(v)),
+        removeItem: (k) => sessionMap.delete(k),
+    };
+
+    let iamSignOutCalls = 0;
+    const redirected = [];
+    supabase.auth.refreshSession = async () => ({
+        data: { session: null },
+        error: new Error('Refresh token expired'),
+    });
+    supabase.auth.signOut = async () => {
+        iamSignOutCalls += 1;
+        return { error: null };
+    };
+
+    httpClient.defaults.adapter = async (config) => Promise.reject(Object.assign(new Error('401'), {
+        isAxiosError: true,
+        config,
+        response: {
+            status: 401,
+            statusText: 'Unauthorized',
+            headers: {},
+            config,
+            data: { message: 'Session expired' },
+        },
+    }));
+
+    const currentUrl = '/orders?page=2';
+    setAuthLifecycleHandlers({
+        refresh: () => authModel.refreshSession(),
+        onExpired: async () => {
+            rememberPage(currentUrl);
+            await authModel.signOut({ preserveReturnTo: true });
+            redirected.push('/login');
+        },
+    });
+
+    t.after(() => {
+        httpClient.defaults.adapter = originalAdapter;
+        setAuthLifecycleHandlers({});
+        supabase.auth.refreshSession = originalRefreshSession;
+        supabase.auth.signOut = originalSignOut;
+        globalThis.sessionStorage = originalSessionStorage;
+        clearSession();
+    });
+
+    setSession({
+        token: 'expired-jwt',
+        user: { id: 3, externalId: 'ext-3', name: 'Sofía', role: USER_ROLES.BUYER },
+    });
+
+    await assert.rejects(() => http.get('/orders'), (err) => err?.status === 401);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    assert.equal(iamSignOutCalls, 1);
+    assert.equal(session.user.value, null);
+    assert.deepEqual(redirected, ['/login']);
+    assert.equal(consumeReturnTo(), '/orders?page=2');
+});
+

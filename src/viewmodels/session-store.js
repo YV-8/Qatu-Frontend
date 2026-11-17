@@ -1,5 +1,5 @@
 import { Observable } from '../core/observable.js';
-import { setAuthTokenProvider } from '../core/http-client.js';
+import { setAuthTokenProvider, resetAuthLifecycleState } from '../core/http-client.js';
 import { removeStorage } from '../utils/local-storage.js';
 import { USER_ROLES } from '../config/roles.js';
 
@@ -22,6 +22,7 @@ export function getBuyerAuthToken() {
 
 export function setSession({ token, user } = {}) {
     const currentUser = user ? { ...user, token } : null;
+    if (currentUser && token) resetAuthLifecycleState();
     session.user.set(currentUser);
     return currentUser;
 }

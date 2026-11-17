@@ -7,6 +7,10 @@ import { createRoutes } from './app/routes.js';
 import { createCartViewModel } from './viewmodels/cart-vm.js';
 import { session, clearLegacySession, getBuyerAuthToken } from './viewmodels/session-store.js';
 import { setImageStorageAccessTokenProvider } from './models/image-storage-model.js';
+import { setAuthLifecycleHandlers } from './core/http-client.js';
+import { rememberPage } from './core/return-to.js';
+import { showToast } from './core/toast.js';
+import { authModel } from './models/auth-model.js';
 
 /**
  * Route policy (S1): routes with meta require a session, and `roles`
@@ -36,6 +40,21 @@ const router = new Router(
   outlet,
   { guard: routeGuard },
 );
+
+setAuthLifecycleHandlers({
+    refresh: () => authModel.refreshSession(),
+    onExpired: async () => {
+        rememberPage(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+        showToast('Your session has expired. Please sign in again.', {
+            tone: 'warning',
+            duration: 4500,
+        });
+        await authModel.signOut({ preserveReturnTo: true });
+        if (window.location.pathname !== '/login') {
+            router.navigate('/login', { replace: true });
+        }
+    },
+});
 
 // Leaving the session or changing role while on a private route must leave that workspace immediately.
 session.user.subscribe(() => {
