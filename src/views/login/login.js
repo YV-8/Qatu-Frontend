@@ -104,8 +104,10 @@ export function createLoginPage(authVm, navigate) {
     const view = document.createElement('login-view');
     const onSuccess = () => {
         showToast('Successful login');
-        // Role routing (S1): admin goes to the admin workspace, everyone else back/home.
-        navigate(session.user.value?.role === 'admin' ? '/admin' : consumeReturnTo());
+        const returnTo = consumeReturnTo();
+        const isAdmin = session.user.value?.role === 'admin';
+        // Role routing (S1): admin returns to preserved admin subpage or /admin; everyone else back/home.
+        navigate(isAdmin && !returnTo.startsWith('/admin') ? '/admin' : returnTo);
     };
 
     view.addEventListener('login-submit', async (event) => {

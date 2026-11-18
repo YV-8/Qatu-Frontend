@@ -166,10 +166,24 @@ export const authModel = {
     },
 
     onAuthChange(callback) {
-        const { data } = supabase.auth.onAuthStateChange((_event, sessionData) => {
+        const { data } = supabase.auth.onAuthStateChange((event, sessionData) => {
             if (!sessionData) {
                 clearSession();
                 callback?.(null);
+                return;
+            }
+            const current = getUser();
+            if (event === 'TOKEN_REFRESHED' && current && current.externalId === sessionData.user?.id) {
+                const updated = setSession({
+                    token: sessionData.access_token,
+                    user: {
+                        ...current,
+                        ...mergeSessionUser(sessionData.user),
+                        id: current.id,
+                        role: current.role,
+                    },
+                });
+                callback?.(updated);
                 return;
             }
             applySupabaseSession(sessionData).then((user) => callback?.(user));
@@ -177,13 +191,36 @@ export const authModel = {
         return () => data.subscription.unsubscribe();
     },
 
-    async signOut() {
+    async refreshSession() {
+        const current = getUser();
+        if (!current) return null;
+        try {
+            const { data, error } = await supabase.auth.refreshSession();
+            const nextSession = data?.session;
+            if (error || !nextSession?.access_token) return null;
+            const merged = nextSession.user ? mergeSessionUser(nextSession.user) : current;
+            setSession({
+                token: nextSession.access_token,
+                user: {
+                    ...current,
+                    ...merged,
+                    id: current.id ?? merged.id,
+                    role: current.role ?? merged.role,
+                },
+            });
+            return nextSession.access_token;
+        } catch {
+            return null;
+        }
+    },
+
+    async signOut({ preserveReturnTo = false } = {}) {
         try {
             await supabase.auth.signOut();
         } finally {
             clearSession();
             clearLegacySession();
-            clearRememberedPage();
+            if (!preserveReturnTo) clearRememberedPage();
         }
     },
 
@@ -194,29 +231,31 @@ export const authModel = {
     async hydrate() {
         const current = getUser();
         const token = getAuthToken();
-        if (!token) return null;
+        if (!token || !current) return null;
         try {
             const me = await http.get('/me');
-            if (getUser() !== current) return getUser();
+            const active = getUser();
+            if (!active || active.externalId !== current.externalId) return active;
             const meName = String(me?.displayName ?? '').trim();
-            const useCurrentName = current.hasExplicitName && isEmailDerivedName(meName, current.email);
+            const useCurrentName = active.hasExplicitName && isEmailDerivedName(meName, active.email);
             const resolvedName = useCurrentName
-                ? current.name
-                : (cleanName(meName, current.email) || current.name);
+                ? active.name
+                : (cleanName(meName, active.email) || active.name);
             const user = {
-                ...current,
-                id: me?.userId ?? current.id,
+                ...active,
+                id: me?.userId ?? active.id,
                 name: resolvedName,
-                role: normalizeRole(me?.role ?? current.role),
+                role: normalizeRole(me?.role ?? active.role),
             };
-            return setSession({ token, user });
+            return setSession({ token: getAuthToken() ?? token, user });
         } catch (error) {
-            if (getUser() !== current) return getUser();
+            const active = getUser();
+            if (!active || active.externalId !== current.externalId) return active;
             if (error?.status === 401) {
                 clearSession();
                 return null;
             }
-            return getUser();
+            return active;
         }
     },
 };
