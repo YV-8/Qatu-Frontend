@@ -28,7 +28,7 @@ const TEMPLATE = `
       <span class="navbar__user" id="user-name" hidden></span>
       <a href="/login" data-link class="btn" id="login">Log in</a>
       <a href="/signup" data-link class="btn" id="signup">Sign up</a>
-      <button type="button" class="navbar__profile" id="profile" aria-label="Perfil" disabled>
+      <button type="button" class="navbar__profile" id="profile" aria-label="View profile" disabled>
         ${ICON_USER}
       </button>
       <a href="#" class="btn" id="logout" hidden>Log out</a>
@@ -58,6 +58,11 @@ class QatuNavbar extends HTMLElement {
     this.#role = this.shadowRoot.querySelector('#role');
     this.#roleText = this.shadowRoot.querySelector('#role-text');
     this.#userName = this.shadowRoot.querySelector('#user-name');
+
+    this.#profile.addEventListener('click', () => {
+      if (this.#profile.disabled) return;
+      this.dispatchEvent(new CustomEvent('profile'));
+    });
 
     this.#logout.addEventListener('click', (e) => {
       e.preventDefault();
