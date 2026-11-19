@@ -246,6 +246,7 @@ export const authModel = {
                 id: me?.userId ?? active.id,
                 name: resolvedName,
                 role: normalizeRole(me?.role ?? active.role),
+                isActive: me?.isActive ?? active.isActive ?? true,
             };
             return setSession({ token: getAuthToken() ?? token, user });
         } catch (error) {
