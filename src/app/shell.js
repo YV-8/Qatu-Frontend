@@ -27,6 +27,10 @@ export function createShell(app, { badges = {}, navigate } = {}) {
     updateAccount(navbarVm.state.value);
     navbarVm.state.subscribe(updateAccount);
 
+    navbar.addEventListener('profile', () => {
+        navigate?.('/profile');
+    });
+
     navbar.addEventListener('logout', async () => {
         await authModel.signOut();
         navigate?.('/', { replace: true });

@@ -28,8 +28,14 @@ import { createAdminUsersVm } from '../viewmodels/admin-users-vm.js';
 import { renderAdminDashboard } from '../views/admin/admin-dashboard-view.js';
 import { renderAdminSellerRequests } from '../views/admin/admin-seller-requests-view.js';
 import { renderAdminUsers } from '../views/admin/admin-users-view.js';
+import { createProfileVm } from '../viewmodels/profile-vm.js';
+import { renderProfile } from '../views/profile/profile-view.js';
+import { createSellerRequestVm } from '../viewmodels/seller-request-vm.js';
+import { renderSellerRequest } from '../views/seller-request/seller-request-view.js';
+import { authModel } from '../models/auth-model.js';
 
 // Route metadata consumed by the router guard: session + optional allowed roles.
+const GUEST_ONLY_META = Object.freeze({ guestOnly: true });
 const AUTH_META = Object.freeze({ requiresAuth: true });
 const BUYER_META = Object.freeze({ requiresAuth: true, roles: ['buyer'] });
 const SELLER_META = Object.freeze({ requiresAuth: true, roles: ['seller'] });
@@ -38,10 +44,15 @@ const ADMIN_META = Object.freeze({ requiresAuth: true, roles: ['admin'] });
 const guardedRoute = (meta, handler) => ({ meta, handler });
 const adminRoute = (handler) => guardedRoute(ADMIN_META, handler);
 
-export function createRoutes({ mounter, navigate, cartViewModel }) {
+export function createRoutes({
+    mounter,
+    navigate,
+    cartViewModel,
+    authVm = null,
+} = {}) {
     const cartPage = createCartPage(cartViewModel);
-    const authVm = createAuthVm();
-    authVm.init();
+    const resolvedAuthVm = authVm ?? createAuthVm();
+    if (!authVm) resolvedAuthVm.init();
     const purchaseVm = createPurchaseConfirmationVm({ cartViewModel });
     session.user.subscribe((user) => {
         if (!user) purchaseVm.reset();
@@ -249,18 +260,36 @@ export function createRoutes({ mounter, navigate, cartViewModel }) {
         '/notifications': guardedRoute(AUTH_META, placeholderPage('Notifications')),
         '/statistics': guardedRoute(SELLER_OR_ADMIN_META, placeholderPage('Statistics')),
         '/orders': guardedRoute(BUYER_META, placeholderPage('Purchase history')),
+        '/profile': guardedRoute(AUTH_META, () => {
+            const viewModel = createProfileVm();
+            return mounter.mount((root) => {
+                const dispose = renderProfile(root, viewModel, {
+                    navigate,
+                    onLogout: async () => {
+                        await authModel.signOut();
+                        navigate('/', { replace: true });
+                    },
+                });
+                viewModel.loadSellerStatus();
+                return dispose;
+            });
+        }),
+        '/seller-request': guardedRoute(BUYER_META, () => {
+            const viewModel = createSellerRequestVm();
+            return mounter.mount((root) => renderSellerRequest(root, viewModel, { navigate }));
+        }),
         '/auth/callback': () => {
             mounter.clear();
-            return createAuthCallbackPage(authVm, navigate);
+            return createAuthCallbackPage(resolvedAuthVm, navigate);
         },
-        '/login': () => {
+        '/login': guardedRoute(GUEST_ONLY_META, () => {
             mounter.clear();
-            return createLoginPage(authVm, navigate);
-        },
-        '/signup': () => {
+            return createLoginPage(resolvedAuthVm, navigate);
+        }),
+        '/signup': guardedRoute(GUEST_ONLY_META, () => {
             mounter.clear();
-            return createRegisterPage(authVm, navigate);
-        },
+            return createRegisterPage(resolvedAuthVm, navigate);
+        }),
 
         '/404': () =>
             mounter.mount((root) => {
