@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/viewmodels/*.test.js",
+    "test": "node --test tests/*.test.js",
     "validate-env": "node scripts/validate-env.js",
     "build:staging": "npm run validate-env -- staging && vite build --mode staging",
     "build:production": "npm run validate-env -- production && vite build --mode production",
