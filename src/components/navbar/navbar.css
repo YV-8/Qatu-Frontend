@@ -105,6 +105,7 @@
 
 .navbar__profile:hover:not(:disabled) {
   background: var(--color-border);
+  cursor: pointer;
 }
 
 .navbar__profile:disabled {

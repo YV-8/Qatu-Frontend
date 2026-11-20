@@ -111,12 +111,16 @@ test('el tema sigue la sesión y vuelve al comprador al cerrar sesión', async (
         session.user.set({ role: 'admin' });
         assert.equal(document.documentElement.dataset.role, 'admin');
 
+        elements.get('qatu-navbar').listeners.profile();
         await elements.get('qatu-navbar').listeners.logout();
         supabase.auth.signOut = originalSignOut;
         await supabase.auth.stopAutoRefresh?.();
         assert.equal(document.documentElement.dataset.role, 'buyer');
         assert.equal(session.user.value, null);
-        assert.deepEqual(destinations, [{ url: '/', options: { replace: true } }]);
+        assert.deepEqual(destinations, [
+            { url: '/profile', options: undefined },
+            { url: '/', options: { replace: true } },
+        ]);
     } finally {
         for (const [name, descriptor] of saved) {
             if (descriptor) Object.defineProperty(globalThis, name, descriptor);

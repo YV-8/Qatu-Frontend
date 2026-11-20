@@ -643,3 +643,245 @@ test('FE-US-06: si no se puede renovar, informa, cierra sesión local/IAM y redi
     assert.equal(consumeReturnTo(), '/orders?page=2');
 });
 
+test('FE-US-08: sellerRequestVm valida descripción obligatoria y no envía si es inválida', async (t) => {
+    const originalPost = http.post;
+    let postCalls = 0;
+    http.post = async () => {
+        postCalls += 1;
+        return {};
+    };
+    t.after(() => {
+        http.post = originalPost;
+        clearSession();
+    });
+
+    setSession({
+        token: 'buyer-jwt',
+        user: { id: 10, externalId: 'ext-10', name: 'Camila', email: 'camila@qatu.bo', role: USER_ROLES.BUYER },
+    });
+
+    const { createSellerRequestVm, SELLER_REQUEST_VM_STATUS } =
+        await viteWithClientId.ssrLoadModule('/src/viewmodels/seller-request-vm.js');
+
+    const vm = createSellerRequestVm();
+    assert.equal(vm.state.value.applicantName, 'Camila');
+
+    // URL sin http(s):// ni descripción -> rechaza; título vacío sí es válido
+    const invalidOk = await vm.submit({ title: '', urls: ['', 'example.com', 'ftp://bad.com'], description: '   ' });
+    assert.equal(invalidOk, false);
+    assert.equal(vm.state.value.status, SELLER_REQUEST_VM_STATUS.ERROR);
+    assert.equal(vm.state.value.titleError, null);
+    assert.equal(vm.state.value.urlErrors[0], null);
+    assert.match(vm.state.value.urlErrors[1], /http:\/\/ or https:\/\//i);
+    assert.match(vm.state.value.urlErrors[2], /http:\/\/ or https:\/\//i);
+    assert.ok(vm.state.value.fieldError);
+    assert.equal(postCalls, 0);
+
+    // Título demasiado corto (si el usuario sí escribió algo < 3 chars) y descripción corta
+    const shortOk = await vm.submit({
+        title: 'Ab',
+        urls: ['https://example.com', '', 'http://tienda.qatu.bo'],
+        description: 'Too short',
+    });
+    assert.equal(shortOk, false);
+    assert.ok(vm.state.value.titleError);
+    assert.deepEqual(vm.state.value.urlErrors, [null, null, null]);
+    assert.ok(vm.state.value.fieldError);
+    assert.equal(postCalls, 0);
+
+    vm.dispose();
+});
+
+test('FE-US-08: si el título va vacío usa el nombre del usuario, valida URLs http(s) y muestra Send en perfil', async (t) => {
+    const originalPost = http.post;
+    const originalGet = http.get;
+    const sentBodies = [];
+
+    http.post = async (path, body) => {
+        sentBodies.push({ path, body });
+        return {
+            sellerRequestId: 77,
+            title: body.title,
+            urls: body.urls,
+            description: body.description,
+            status: 'Pending',
+            createdAt: '2026-11-18T19:00:00Z',
+        };
+    };
+    http.get = async (path) => {
+        if (path === '/seller-requests/me') {
+            return [{ sellerRequestId: 77, description: 'Textiles andean craft', status: 'Pending' }];
+        }
+        return [];
+    };
+
+    const { resetSellerRequestCache, SELLER_REQUEST_STATUS } =
+        await viteWithClientId.ssrLoadModule('/src/models/seller-request-model.js');
+    const { createSellerRequestVm, SELLER_REQUEST_VM_STATUS } =
+        await viteWithClientId.ssrLoadModule('/src/viewmodels/seller-request-vm.js');
+    const { createProfileVm } =
+        await viteWithClientId.ssrLoadModule('/src/viewmodels/profile-vm.js');
+
+    t.after(() => {
+        http.post = originalPost;
+        http.get = originalGet;
+        resetSellerRequestCache();
+        clearSession();
+    });
+
+    setSession({
+        token: 'buyer-jwt',
+        user: { id: 11, externalId: 'ext-11', name: 'Mateo', email: 'mateo@qatu.bo', role: USER_ROLES.BUYER },
+    });
+
+    // Título vacío usa 'Mateo' automáticamente; las 3 URLs vacías son válidas
+    const requestVm = createSellerRequestVm();
+    const ok = await requestVm.submit({
+        title: '   ',
+        urls: ['', '', ''],
+        description: 'I craft and sell handmade Andean textiles.',
+    });
+
+    assert.equal(ok, true);
+    assert.deepEqual(sentBodies, [{
+        path: '/seller-requests',
+        body: {
+            title: 'Mateo',
+            urls: [],
+            description: 'I craft and sell handmade Andean textiles.',
+        },
+    }]);
+    assert.equal(requestVm.state.value.status, SELLER_REQUEST_VM_STATUS.SUCCESS);
+    assert.equal(requestVm.state.value.submittedRequest.status, SELLER_REQUEST_STATUS.SENT);
+
+    const profileVm = createProfileVm();
+    await profileVm.loadSellerStatus();
+    assert.equal(profileVm.state.value.user.isActive, true);
+    assert.equal(profileVm.state.value.user.activeLabel, 'Active');
+    assert.equal(profileVm.state.value.isBuyer, true);
+    assert.equal(profileVm.state.value.hasSentRequest, true);
+    assert.equal(profileVm.state.value.sellerRequest.status, SELLER_REQUEST_STATUS.SENT);
+
+    requestVm.dispose();
+    profileVm.dispose();
+});
+
+test('FE-US-08: muestra mensajes específicos ante conflictos 409', async (t) => {
+    const originalPost = http.post;
+    let nextConflict = { code: 'SELLER_REQUEST_ALREADY_PENDING', message: 'Pending request exists' };
+
+    http.post = async () => {
+        const err = new Error('HTTP 409');
+        err.status = 409;
+        err.code = nextConflict.code;
+        err.data = { error: nextConflict };
+        throw err;
+    };
+
+    const { createSellerRequestVm, SELLER_REQUEST_VM_STATUS } =
+        await viteWithClientId.ssrLoadModule('/src/viewmodels/seller-request-vm.js');
+    const { resetSellerRequestCache } =
+        await viteWithClientId.ssrLoadModule('/src/models/seller-request-model.js');
+
+    t.after(() => {
+        http.post = originalPost;
+        resetSellerRequestCache();
+        clearSession();
+    });
+
+    setSession({
+        token: 'buyer-jwt',
+        user: { id: 12, externalId: 'ext-12', name: 'Valeria', role: USER_ROLES.BUYER },
+    });
+
+    const vm = createSellerRequestVm();
+
+    const firstTry = await vm.submit({
+        title: 'Cerámica Valeria',
+        urls: ['https://example.com', '', 'https://instagram.com/valeria'],
+        description: 'Handmade ceramic mugs and artisan tableware.',
+    });
+    assert.equal(firstTry, false);
+    assert.equal(vm.state.value.status, SELLER_REQUEST_VM_STATUS.ERROR);
+    assert.equal(vm.state.value.isConflict, true);
+    assert.match(vm.state.value.submitError, /pending seller request/i);
+
+    nextConflict = { code: 'USER_ALREADY_SELLER', message: 'User is already seller' };
+    const secondTry = await vm.submit({
+        title: 'Cerámica Valeria',
+        urls: ['', '', ''],
+        description: 'Handmade ceramic mugs and artisan tableware.',
+    });
+    assert.equal(secondTry, false);
+    assert.equal(vm.state.value.isConflict, true);
+    assert.match(vm.state.value.submitError, /already has seller permissions/i);
+
+    vm.dispose();
+});
+
+test('un usuario ya autenticado en /login es redirigido fuera de login automáticamente', async (t) => {
+    const originalWindow = globalThis.window;
+    let currentPath = '/login';
+    globalThis.window = {
+        location: {
+            get pathname() { return currentPath; },
+            search: '',
+            hash: '',
+            origin: 'http://localhost:5173',
+        },
+        history: {
+            pushState: (_s, _t, path) => { currentPath = path; },
+            replaceState: (_s, _t, path) => { currentPath = path; },
+        },
+        addEventListener: () => {},
+        dispatchEvent: () => true,
+        setInterval: (...args) => globalThis.setInterval(...args),
+        clearInterval: (...args) => globalThis.clearInterval(...args),
+    };
+
+    t.after(() => {
+        globalThis.window = originalWindow;
+        clearSession();
+    });
+
+    const { Router } = await viteWithClientId.ssrLoadModule('/src/core/router.js');
+    const outlet = new MockElement('div');
+    let loginRendered = 0;
+
+    setSession({
+        token: 'buyer-jwt',
+        user: { id: 21, externalId: 'ext-21', name: 'Monica', role: USER_ROLES.BUYER },
+    });
+
+    const router = new Router(
+        {
+            '/': () => new MockElement('catalog-view'),
+            '/login': {
+                meta: { guestOnly: true },
+                handler: () => {
+                    loginRendered += 1;
+                    return new MockElement('login-view');
+                },
+            },
+        },
+        outlet,
+        {
+            guard: ({ meta }) => {
+                if (!meta) return null;
+                const user = session.user.value;
+                if (meta.guestOnly) return user ? '/' : null;
+                return user ? null : '/login';
+            },
+        },
+    );
+
+    const originalAddDocListener = globalThis.document.addEventListener;
+    globalThis.document.addEventListener = () => {};
+    router.start();
+    globalThis.document.addEventListener = originalAddDocListener;
+
+    assert.equal(currentPath, '/');
+    assert.equal(loginRendered, 0);
+    assert.equal(outlet.children[0]?.tagName, 'CATALOG-VIEW');
+});
+
