@@ -2,7 +2,9 @@ import './product-detail-view.css';
 import { createBreadcrumbs } from './templates/breadcrumbs.js';
 import { createImageGallery } from './templates/image-gallery.js';
 import { createAvailabilityBadge } from './templates/badge.js';
-import { createRating } from './templates/rating.js';
+import { createRatingTemplate } from './templates/rating-control.js';
+import { createProductRatingVm } from '../../viewmodels/product-rating-vm.js';
+import { session } from '../../viewmodels/session-store.js';
 import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
 import './templates/add-to-cart-button.js';
@@ -30,7 +32,7 @@ function categoryNamesOf(category) {
  * @param {{state: Observable, load: Function}} vm ViewModel del detalle.
  * @returns {() => void} Función que desuscribe la vista.
  */
-export function renderProductDetail(root, vm, { onAddToCart } = {}) {
+export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
   const section = document.createElement('article');
   section.className = 'product-detail';
   section.innerHTML = '<div data-content></div>';
@@ -41,6 +43,7 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
   const disposeRelated = renderRelatedProducts(section, relatedVm, { onAddToCart });
 
   let relatedLoadedFor = null;
+  let disposeRating = () => {};
   function loadRelatedIfReady(state) {
     if (state.status !== DETAIL_STATUS.READY || !state.product) return;
     if (state.product.id === relatedLoadedFor) return;
@@ -117,11 +120,13 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
     title.textContent = product.name || 'Sin nombre';
     info.append(title);
 
-    const rating = createRating(product.rating);
-    if (rating) {
-      rating.classList.add('rating--detail');
-      info.append(rating);
-    }
+    const rating = createRatingTemplate(createProductRatingVm(product, {
+      canRate: !isOwnProduct,
+      userObservable: session.user,
+      onSignIn,
+    }));
+    disposeRating = rating.dispose;
+    info.append(rating.element);
 
     const price = document.createElement('p');
     price.className = 'product-detail__price';
@@ -209,6 +214,8 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
 
   /** Pinta el estado actual del viewmodel. */
   function render(state) {
+    disposeRating();
+    disposeRating = () => {};
     switch (state.status) {
       case DETAIL_STATUS.LOADING:
         content.replaceChildren(renderLoading());
@@ -234,6 +241,7 @@ export function renderProductDetail(root, vm, { onAddToCart } = {}) {
   });
 
   return () => {
+    disposeRating();
     unsubscribeDetail();
     disposeRelated();
   };
