@@ -1,0 +1,28 @@
+services:
+  web:
+    image: registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_frontend:latest
+    networks:
+      - front-end
+
+  lb:
+    image: nginx:alpine
+    ports:
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ./nginx/nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+      - type: bind
+        source: ./nginx/certs
+        target: /etc/nginx/certs
+        read_only: true
+    depends_on:
+      - web
+    networks:
+      - front-end
+
+networks:
+  front-end:
+    name: front-end
+    driver: bridge
