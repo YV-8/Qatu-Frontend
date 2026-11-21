@@ -67,7 +67,6 @@ export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
   }
 
   let relatedLoadedFor = null;
-  let disposeRating = () => {};
   function loadRelatedIfReady(state) {
     if (state.status !== DETAIL_STATUS.READY || !state.product) return;
     if (state.product.id === relatedLoadedFor) return;
@@ -144,13 +143,11 @@ export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
     title.textContent = product.name || 'Sin nombre';
     info.append(title);
 
-    const rating = createRatingTemplate(createProductRatingVm(product, {
-      canRate: !isOwnProduct,
-      userObservable: session.user,
-      onSignIn,
-    }));
-    disposeRating = rating.dispose;
-    info.append(rating.element);
+    const rating = createRating(product.rating);
+    if (rating) {
+      rating.classList.add('rating--detail');
+      info.append(rating);
+    }
 
     const price = document.createElement('p');
     price.className = 'product-detail__price';
