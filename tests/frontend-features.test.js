@@ -912,3 +912,135 @@ test('un usuario ya autenticado en /login es redirigido fuera de login automáti
     assert.equal(outlet.children[0]?.tagName, 'CATALOG-VIEW');
 });
 
+
+test('product ratings update the summary after saving and deleting, preserving it on rejection', async () => {
+    const { createProductRatingVm } = await viteWithClientId.ssrLoadModule('/src/viewmodels/product-rating-vm.js');
+    const calls = [];
+    const vm = createProductRatingVm({ id: '42', rating: 4, ratingCount: 2 }, {
+        service: {
+            get: async () => ({ rating: 3 }),
+            save: async (id, rating) => {
+                calls.push([id, rating]);
+                if (rating === 1) throw { status: 400, data: { message: 'You cannot rate this product.' } };
+                return { averageRating: 4.5, ratingCount: 2 };
+            },
+            remove: async (id) => {
+                calls.push([id, null]);
+                return { averageRating: 4, ratingCount: 1 };
+            },
+        },
+    });
+    await vm.load();
+    assert.equal(vm.state.value.rating, 3);
+    assert.equal(await vm.submit(5), true);
+    assert.equal(vm.state.value.average, 4.5);
+    assert.equal(vm.state.value.rating, 5);
+    assert.equal(await vm.submit(1), false);
+    assert.equal(vm.state.value.average, 4.5);
+    assert.equal(vm.state.value.rating, 5);
+    assert.equal(vm.state.value.error, 'You cannot rate this product.');
+    assert.equal(await vm.submit(null), true);
+    assert.equal(vm.state.value.rating, null);
+    assert.equal(vm.state.value.count, 1);
+    assert.deepEqual(calls, [['42', 5], ['42', 1], ['42', null]]);
+});
+
+test('product ratings ignore stale initial reads and prevent duplicate submissions', async () => {
+    const { createProductRatingVm } = await viteWithClientId.ssrLoadModule('/src/viewmodels/product-rating-vm.js');
+    let finishRead;
+    let finishSave;
+    let saves = 0;
+    const vm = createProductRatingVm({ id: '42', rating: 4, ratingCount: 1 }, {
+        service: {
+            get: () => new Promise((resolve) => { finishRead = resolve; }),
+            save: () => {
+                saves += 1;
+                return new Promise((resolve) => { finishSave = resolve; });
+            },
+        },
+    });
+    const read = vm.load();
+    const save = vm.submit(5);
+    assert.equal(vm.state.value.busy, true);
+    assert.equal(await vm.submit(2), false);
+    finishRead({ rating: 1 });
+    await read;
+    assert.equal(vm.state.value.rating, null);
+    finishSave({ averageRating: 4.5, ratingCount: 2 });
+    await save;
+    assert.equal(vm.state.value.rating, 5);
+    assert.equal(saves, 1);
+});
+
+test('rating control opens, previews stars, submits and offers removal', async () => {
+    const { Observable } = await viteWithClientId.ssrLoadModule('/src/core/observable.js');
+    const { createRatingTemplate } = await viteWithClientId.ssrLoadModule('/src/views/product-detail/templates/rating-control.js');
+    const submitted = [];
+    let loads = 0;
+    const state = new Observable({ average: 4, count: 2, rating: 2, busy: false, error: '', message: '' });
+    const { element, dispose } = createRatingTemplate({ state, load: () => loads++, submit: (rating) => submitted.push(rating) });
+    const [trigger, panel] = element.children;
+    const [, stars, remove] = panel.children;
+    assert.equal(panel.hidden, true);
+    element.dispatchEvent({ type: 'pointerenter' });
+    assert.equal(panel.hidden, false);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+    assert.equal(loads, 1);
+    stars.children[3].dispatchEvent({ type: 'pointerenter' });
+    assert.deepEqual(stars.children.map((star) => star.textContent), ['★', '★', '★', '★', '☆']);
+    stars.dispatchEvent({ type: 'pointerleave' });
+    assert.deepEqual(stars.children.map((star) => star.textContent), ['★', '★', '☆', '☆', '☆']);
+    stars.children[4].click();
+    assert.equal(remove.hidden, false);
+    remove.click();
+    assert.deepEqual(submitted, [5, null]);
+    state.set({ ...state.value, rating: null, average: 3, count: 1 });
+    assert.equal(remove.hidden, true);
+    assert.match(trigger.textContent, /3.0/);
+    dispose();
+});
+
+test('rating guests go to sign in on selection and restored sessions can rate without reopening the product', async () => {
+    const { Observable } = await viteWithClientId.ssrLoadModule('/src/core/observable.js');
+    const { createProductRatingVm } = await viteWithClientId.ssrLoadModule('/src/viewmodels/product-rating-vm.js');
+    const { createRatingTemplate } = await viteWithClientId.ssrLoadModule('/src/views/product-detail/templates/rating-control.js');
+    const user = new Observable(null);
+    let signIns = 0;
+    let reads = 0;
+    const votes = [];
+    const vm = createProductRatingVm({ id: '42', rating: 4, ratingCount: 1 }, {
+        userObservable: user,
+        onSignIn: () => signIns++,
+        service: {
+            get: async () => { reads++; return { rating: null }; },
+            save: async (id, rating) => {
+                votes.push([id, rating]);
+                return { averageRating: 4.5, ratingCount: 2 };
+            },
+        },
+    });
+    const { element, dispose } = createRatingTemplate(vm);
+    const panel = element.children[1];
+    const [, stars, , message] = panel.children;
+    element.dispatchEvent({ type: 'pointerenter' });
+    assert.equal(reads, 0);
+    assert.equal(message.textContent, '');
+    assert.equal(stars.children[4].disabled, false);
+    stars.children[4].click();
+    assert.equal(signIns, 1);
+    assert.deepEqual(votes, []);
+    user.set({ id: 'seller-1', role: 'seller', token: 'test-token' });
+    await Promise.resolve();
+    assert.equal(reads, 1);
+    stars.children[4].click();
+    await Promise.resolve();
+    assert.deepEqual(votes, [['42', 5]]);
+    assert.equal(signIns, 1);
+    user.set(null);
+    assert.equal(vm.state.value.rating, null);
+    stars.children[0].click();
+    assert.equal(signIns, 2);
+    dispose();
+    user.set({ id: 'another-user' });
+    assert.equal(reads, 1);
+});

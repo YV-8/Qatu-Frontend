@@ -10,6 +10,7 @@ import '../views/cart/cart-view.js';
 import '../views/purchase-confirmation/purchase-confirmation-view.js';
 import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmation-vm.js';
 import { createAddToCart } from './cart-actions.js';
+import { rememberPage } from '../core/return-to.js';
 import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
 import { createSellerProductsVm } from '../viewmodels/seller-products-vm.js';
 import { renderSellerProducts } from '../views/seller-products/seller-products-view.js';
@@ -153,7 +154,13 @@ export function createRoutes({
         '/products/:id': ({ params }) => {
             const viewModel = createProductDetailVm();
             return mounter.mount((root) => {
-                const disposeDetail = renderProductDetail(root, viewModel, { onAddToCart: addToCart });
+                const disposeDetail = renderProductDetail(root, viewModel, {
+                    onAddToCart: addToCart,
+                    onSignIn: () => {
+                        rememberPage(`${window.location.pathname}${window.location.search}`);
+                        navigate('/login');
+                    },
+                });
                 const unsubscribeNotFound = viewModel.state.subscribe((state) => {
                     if (state.status === DETAIL_STATUS.NOT_FOUND) navigate('/404');
                 });
