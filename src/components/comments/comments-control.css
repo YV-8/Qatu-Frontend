@@ -47,3 +47,13 @@
 .comments [hidden] { display: none !important; }
 @media (max-width: 480px) { .comments__composer, .comments__list li { gap: .6rem; } .comments__actions { gap: .25rem; } }
 
+.comments__rating { border: 0; padding: 0; margin: 0 0 1rem; }
+.comments__rating legend { font-weight: 600; margin-bottom: .35rem; }
+.comments [data-stars] { display: flex; gap: .25rem; }
+.comments button.comments__star { font-size: 2rem; padding: .15rem .25rem; border-radius: var(--radius-sm); color: var(--amber-700, #9c741e); }
+.comments [data-rating-label], .comments__purchase-hint { color: var(--color-text-muted); font-size: .85rem; line-height: 1.5; }
+.comments__purchase-hint { margin: 1rem 0; }
+.comments__purchase-notice { margin: 1rem 0; padding: 1rem; border: 1px solid var(--amber-700); border-radius: var(--radius-md); background: var(--amber-100); color: var(--color-text); text-align: center; }
+.comments__purchase-notice p { margin: .5rem 0 0; line-height: 1.5; }
+.comments__score { display: block; color: var(--amber-700, #9c741e); letter-spacing: .1em; margin-top: .25rem; }
+.comments time { display: block; color: var(--color-text-muted); font-size: .8rem; margin-top: .25rem; }

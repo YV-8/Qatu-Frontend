@@ -4,7 +4,8 @@ export function createCommentsTemplate(vm) {
   const control = createCommentsControl({
     onInput: vm.setDraft,
     onSubmit: vm.submit,
-    onCancel: () => vm.setDraft(''),
+    onCancel: vm.cancel,
+    onRating: vm.selectRating,
     onRetry: vm.load,
   });
   control.update(vm.state.value);
