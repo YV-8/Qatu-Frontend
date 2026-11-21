@@ -60,12 +60,14 @@ test('el sidebar conserva las opciones y enlaces correspondientes a cada rol', (
     assert.equal(sellerCart.badge, 2);
 
     session.user.set({ role: 'admin' });
-    vm.setPath('/admin');
-    const admin = vm.state.value.items.find((item) => item.id === 'administration');
-    assert.equal(admin.href, '/admin');
-    assert.equal(admin.icon, 'administration');
-    assert.equal(admin.active, true);
-    assert.equal(admin.locked, false);
+    vm.setPath('/admin/seller-requests');
+    const sellerRequests = vm.state.value.items.find((item) => item.id === 'seller-requests');
+    assert.equal(sellerRequests.href, '/admin/seller-requests');
+    assert.equal(sellerRequests.icon, 'seller-requests');
+    assert.equal(sellerRequests.active, true);
+    assert.equal(sellerRequests.locked, false);
+    assert.ok(!vm.state.value.items.some((item) => item.id === 'administration'));
+    assert.ok(vm.state.value.items.some((item) => item.id === 'admin-users'));
     assert.ok(vm.state.value.items.some((item) => item.id === 'statistics'));
     assert.ok(!vm.state.value.items.some((item) => item.id === 'cart'));
 

@@ -247,6 +247,10 @@ export const authModel = {
                 name: resolvedName,
                 role: normalizeRole(me?.role ?? active.role),
                 isActive: me?.isActive ?? active.isActive ?? true,
+                phoneNumber: me?.phoneNumber ?? active.phoneNumber ?? '',
+                sellerProfile: me?.sellerProfile ?? null,
+                storeTitle: me?.sellerProfile?.storeName ?? me?.sellerProfile?.title ?? me?.storeName ?? me?.storeTitle ?? active.storeTitle ?? null,
+                storeDescription: me?.sellerProfile?.description ?? me?.storeDescription ?? active.storeDescription ?? null,
             };
             return setSession({ token: getAuthToken() ?? token, user });
         } catch (error) {

@@ -666,26 +666,42 @@ test('FE-US-08: sellerRequestVm valida descripción obligatoria y no envía si e
     const vm = createSellerRequestVm();
     assert.equal(vm.state.value.applicantName, 'Camila');
 
-    // URL sin http(s):// ni descripción -> rechaza; título vacío sí es válido
-    const invalidOk = await vm.submit({ title: '', urls: ['', 'example.com', 'ftp://bad.com'], description: '   ' });
+    // Teléfono vacío, URL sin http(s):// ni descripción -> rechaza; título vacío sí es válido
+    const invalidOk = await vm.submit({
+        title: '',
+        phoneNumber: '',
+        socialNetworks: [
+            { name: 'Instagram', url: '' },
+            { name: 'Facebook', url: 'example.com' },
+            { name: 'TikTok', url: 'ftp://bad.com' },
+        ],
+        description: '   ',
+    });
     assert.equal(invalidOk, false);
     assert.equal(vm.state.value.status, SELLER_REQUEST_VM_STATUS.ERROR);
     assert.equal(vm.state.value.titleError, null);
-    assert.equal(vm.state.value.urlErrors[0], null);
-    assert.match(vm.state.value.urlErrors[1], /http:\/\/ or https:\/\//i);
-    assert.match(vm.state.value.urlErrors[2], /http:\/\/ or https:\/\//i);
+    assert.ok(vm.state.value.phoneError);
+    assert.equal(vm.state.value.socialErrors[0], null);
+    assert.match(vm.state.value.socialErrors[1], /http:\/\/ or https:\/\//i);
+    assert.match(vm.state.value.socialErrors[2], /http:\/\/ or https:\/\//i);
     assert.ok(vm.state.value.fieldError);
     assert.equal(postCalls, 0);
 
     // Título demasiado corto (si el usuario sí escribió algo < 3 chars) y descripción corta
     const shortOk = await vm.submit({
         title: 'Ab',
-        urls: ['https://example.com', '', 'http://tienda.qatu.bo'],
+        phoneNumber: '+591 70000000',
+        socialNetworks: [
+            { name: 'Instagram', url: 'https://instagram.com/camila' },
+            { name: 'Facebook', url: '' },
+            { name: 'X', url: 'http://x.com/camila' },
+        ],
         description: 'Too short',
     });
     assert.equal(shortOk, false);
     assert.ok(vm.state.value.titleError);
-    assert.deepEqual(vm.state.value.urlErrors, [null, null, null]);
+    assert.equal(vm.state.value.phoneError, null);
+    assert.deepEqual(vm.state.value.socialErrors, [null, null, null]);
     assert.ok(vm.state.value.fieldError);
     assert.equal(postCalls, 0);
 
@@ -700,17 +716,24 @@ test('FE-US-08: si el título va vacío usa el nombre del usuario, valida URLs h
     http.post = async (path, body) => {
         sentBodies.push({ path, body });
         return {
-            sellerRequestId: 77,
+            id: 77,
             title: body.title,
-            urls: body.urls,
+            phoneNumber: body.phoneNumber,
+            socialNetworks: body.socialNetworks,
             description: body.description,
-            status: 'Pending',
-            createdAt: '2026-11-18T19:00:00Z',
+            status: 'PENDING',
+            dateRequest: '2026-11-18T19:00:00Z',
         };
     };
     http.get = async (path) => {
-        if (path === '/seller-requests/me') {
-            return [{ sellerRequestId: 77, description: 'Textiles andean craft', status: 'Pending' }];
+        if (path === '/seller-requests/mine') {
+            return {
+                id: 77,
+                phoneNumber: '+591 71111111',
+                socialNetworks: [{ name: 'Instagram', url: 'https://instagram.com/mateo' }],
+                description: 'Textiles andean craft',
+                status: 'PENDING',
+            };
         }
         return [];
     };
@@ -734,11 +757,12 @@ test('FE-US-08: si el título va vacío usa el nombre del usuario, valida URLs h
         user: { id: 11, externalId: 'ext-11', name: 'Mateo', email: 'mateo@qatu.bo', role: USER_ROLES.BUYER },
     });
 
-    // Título vacío usa 'Mateo' automáticamente; las 3 URLs vacías son válidas
+    // Título vacío usa 'Mateo' automáticamente; redes vacías son válidas
     const requestVm = createSellerRequestVm();
     const ok = await requestVm.submit({
         title: '   ',
-        urls: ['', '', ''],
+        phoneNumber: '+591 71111111',
+        socialNetworks: [{ name: 'Instagram', url: '' }],
         description: 'I craft and sell handmade Andean textiles.',
     });
 
@@ -747,8 +771,9 @@ test('FE-US-08: si el título va vacío usa el nombre del usuario, valida URLs h
         path: '/seller-requests',
         body: {
             title: 'Mateo',
-            urls: [],
+            phoneNumber: '+591 71111111',
             description: 'I craft and sell handmade Andean textiles.',
+            socialNetworks: [],
         },
     }]);
     assert.equal(requestVm.state.value.status, SELLER_REQUEST_VM_STATUS.SUCCESS);
@@ -798,7 +823,8 @@ test('FE-US-08: muestra mensajes específicos ante conflictos 409', async (t) =>
 
     const firstTry = await vm.submit({
         title: 'Cerámica Valeria',
-        urls: ['https://example.com', '', 'https://instagram.com/valeria'],
+        phoneNumber: '+591 72222222',
+        socialNetworks: [{ name: 'Instagram', url: 'https://instagram.com/valeria' }],
         description: 'Handmade ceramic mugs and artisan tableware.',
     });
     assert.equal(firstTry, false);
@@ -809,7 +835,8 @@ test('FE-US-08: muestra mensajes específicos ante conflictos 409', async (t) =>
     nextConflict = { code: 'USER_ALREADY_SELLER', message: 'User is already seller' };
     const secondTry = await vm.submit({
         title: 'Cerámica Valeria',
-        urls: ['', '', ''],
+        phoneNumber: '+591 72222222',
+        socialNetworks: [],
         description: 'Handmade ceramic mugs and artisan tableware.',
     });
     assert.equal(secondTry, false);

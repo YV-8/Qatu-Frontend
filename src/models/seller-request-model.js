@@ -40,27 +40,49 @@ export function normalizeSellerRequestStatus(status) {
     return SELLER_REQUEST_STATUS.SENT;
 }
 
+function normalizeSocialNetworks(rawList, fallbackList = []) {
+    const source = Array.isArray(rawList) ? rawList : fallbackList;
+    return source
+        .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const name = String(item.name ?? item.Name ?? '').trim();
+            const url = String(item.url ?? item.Url ?? '').trim();
+            if (!name || !url) return null;
+            return { name, url };
+        })
+        .filter(Boolean);
+}
+
 function normalizeSellerRequest(raw, fallback = {}) {
     if (!raw || typeof raw !== 'object') {
         return {
             id: null,
             title: fallback.title ?? '',
-            urls: Array.isArray(fallback.urls) ? [...fallback.urls] : [],
+            phoneNumber: fallback.phoneNumber ?? '',
+            socialNetworks: normalizeSocialNetworks(fallback.socialNetworks),
             description: fallback.description ?? '',
             status: SELLER_REQUEST_STATUS.SENT,
             createdAt: new Date().toISOString(),
             reviewNote: null,
+            rejectionCount: 0,
+            remainingReapplications: 3,
         };
     }
-    const rawUrls = raw.urls ?? raw.Urls ?? (raw.url ?? raw.Url ? [raw.url ?? raw.Url] : null);
+    const socialNetworks = normalizeSocialNetworks(
+        raw.socialNetworks ?? raw.SocialNetworks,
+        fallback.socialNetworks ?? [],
+    );
     return {
         id: raw.sellerRequestId ?? raw.SellerRequestId ?? raw.id ?? null,
         title: raw.title ?? raw.Title ?? fallback.title ?? '',
-        urls: Array.isArray(rawUrls) ? rawUrls : (Array.isArray(fallback.urls) ? [...fallback.urls] : []),
+        phoneNumber: raw.phoneNumber ?? raw.PhoneNumber ?? fallback.phoneNumber ?? '',
+        socialNetworks,
         description: raw.description ?? raw.Description ?? raw.message ?? fallback.description ?? '',
         status: normalizeSellerRequestStatus(raw.status ?? raw.Status),
         createdAt: raw.createdAt ?? raw.CreatedAt ?? raw.dateRequest ?? new Date().toISOString(),
         reviewNote: raw.reviewNote ?? raw.ReviewNote ?? null,
+        rejectionCount: Number(raw.rejectionCount ?? raw.RejectionCount ?? 0),
+        remainingReapplications: raw.remainingReapplications ?? raw.RemainingReapplications ?? null,
     };
 }
 
@@ -78,8 +100,13 @@ export function toSellerRequestError(error) {
     const hint = `${code ?? ''} ${detail}`.toLowerCase();
 
     let message = detail;
-    if (status === 409) {
-        if (hint.includes('pending') || hint.includes('already_exists') || hint.includes('duplicate')) {
+    const details = Array.isArray(body?.details) ? body.details : [];
+    if (status === 422 && details.length) {
+        message = details.map((item) => item?.message).filter(Boolean).join(' ');
+    } else if (status === 409) {
+        if (hint.includes('limit') || hint.includes('maximum')) {
+            message = 'You have reached the maximum of 3 re-applications after being rejected.';
+        } else if (hint.includes('pending') || hint.includes('already_exists') || hint.includes('duplicate')) {
             message = 'You already have a pending seller request. Please wait for an administrator to review it in queue order.';
         } else if (hint.includes('already_seller') || hint.includes('already a seller') || hint.includes('role')) {
             message = 'Your account already has seller permissions and does not need another application.';
@@ -107,14 +134,13 @@ export function resetSellerRequestCache() {
 }
 
 export const sellerRequestModel = {
-    async submit({ title, urls = [], description }) {
-        const cleanUrls = (Array.isArray(urls) ? urls : [])
-            .map((item) => String(item ?? '').trim())
-            .filter(Boolean);
+    async submit({ title, phoneNumber, socialNetworks = [], description }) {
+        const cleanNetworks = normalizeSocialNetworks(socialNetworks);
         const payload = {
             title: String(title ?? '').trim(),
-            urls: cleanUrls,
+            phoneNumber: String(phoneNumber ?? '').trim(),
             description: String(description ?? '').trim(),
+            socialNetworks: cleanNetworks,
         };
         try {
             const response = await http.post('/seller-requests', payload);
@@ -133,7 +159,7 @@ export const sellerRequestModel = {
             return cachedLatestRequest;
         }
         try {
-            const data = await http.get('/seller-requests/me');
+            const data = await http.get('/seller-requests/mine');
             const list = Array.isArray(data)
                 ? data
                 : (Array.isArray(data?.data) ? data.data : (data ? [data] : []));

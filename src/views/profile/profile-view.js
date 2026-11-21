@@ -1,5 +1,6 @@
 import './profile-view.css';
 import { SELLER_REQUEST_STATUS } from '../../models/seller-request-model.js';
+import { getSocialNetworkMeta } from '../../config/social-networks.js';
 
 function getInitials(name) {
     const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -43,6 +44,7 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
         card.replaceChildren();
         const user = state.user;
         if (!user) return;
+        card.className = state.isBuyer ? 'profile__card profile__card--buyer' : 'profile__card';
 
         const identity = document.createElement('div');
         identity.className = 'profile__identity';
@@ -60,13 +62,21 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
 
         const nameEl = document.createElement('h2');
         nameEl.className = 'profile__name';
-        nameEl.textContent = user.name;
+        nameEl.textContent = state.isSeller ? user.storeTitle : user.name;
 
         const roleTag = document.createElement('span');
         roleTag.className = 'profile__role-tag';
         roleTag.textContent = user.roleLabel;
 
         meta.append(nameEl, roleTag);
+
+        if (state.isSeller && user.storeDescription) {
+            const storeDesc = document.createElement('p');
+            storeDesc.className = 'profile__store-desc';
+            storeDesc.textContent = user.storeDescription;
+            meta.append(storeDesc);
+        }
+
         identityMain.append(monogram, meta);
 
         const ctaArea = document.createElement('div');
@@ -79,17 +89,24 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
                 sentBadge.textContent = 'Send';
                 ctaArea.append(sentBadge);
             } else {
-                if (state.sellerRequest?.status === SELLER_REQUEST_STATUS.DENIED) {
+                const isDenied = state.sellerRequest?.status === SELLER_REQUEST_STATUS.DENIED;
+                const remaining = state.sellerRequest?.remainingReapplications;
+                const limitReached = isDenied && remaining === 0;
+
+                if (isDenied) {
                     const deniedBadge = document.createElement('span');
                     deniedBadge.className = 'profile__status-pill profile__status-pill--denied';
-                    deniedBadge.textContent = 'Denied';
+                    deniedBadge.textContent = limitReached ? 'Denied (3/3 used)' : 'Denied';
                     ctaArea.append(deniedBadge);
                 }
-                const beSellerLink = document.createElement('a');
-                beSellerLink.className = 'profile__seller-btn';
-                beSellerLink.href = '/seller-request';
-                beSellerLink.textContent = 'To be seller';
-                ctaArea.append(beSellerLink);
+
+                if (!limitReached) {
+                    const beSellerLink = document.createElement('a');
+                    beSellerLink.className = 'profile__seller-btn';
+                    beSellerLink.href = '/seller-request';
+                    beSellerLink.textContent = 'To be seller';
+                    ctaArea.append(beSellerLink);
+                }
             }
         } else if (state.isSeller) {
             const productsLink = document.createElement('a');
@@ -100,8 +117,8 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
         } else if (state.isAdmin) {
             const adminLink = document.createElement('a');
             adminLink.className = 'profile__workspace-btn';
-            adminLink.href = '/admin';
-            adminLink.textContent = 'Administration';
+            adminLink.href = '/admin/seller-requests';
+            adminLink.textContent = 'Seller requests';
             ctaArea.append(adminLink);
         }
 
@@ -117,14 +134,75 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
 
         const fields = document.createElement('div');
         fields.className = 'profile__fields';
+        const phoneDisplay = state.sellerProfile?.phoneNumber
+            || state.sellerRequest?.phoneNumber
+            || user.phoneNumber
+            || 'Not provided';
         fields.append(
-            createField('User name', user.name),
+            createField(state.isSeller ? 'Owner' : 'User name', user.name),
             createField('Email', user.email || 'Not provided'),
+            createField('Phone number', phoneDisplay),
             createField('Role', user.roleLabel),
             activeField,
         );
 
         card.append(identity, fields);
+
+        const socialSource = state.sellerProfile?.socialNetworks?.length
+            ? state.sellerProfile.socialNetworks
+            : (state.hasSentRequest ? state.sellerRequest?.socialNetworks : []);
+
+        if (state.sellerProfile || socialSource?.length) {
+            const storeSection = document.createElement('section');
+            storeSection.className = 'profile__store';
+
+            if (state.sellerProfile) {
+                const storeTitle = document.createElement('h3');
+                storeTitle.className = 'profile__store-title';
+                storeTitle.textContent = state.sellerProfile.title || 'Seller store';
+                storeSection.append(storeTitle);
+
+                if (state.sellerProfile.description) {
+                    const storeDesc = document.createElement('p');
+                    storeDesc.className = 'profile__store-desc';
+                    storeDesc.textContent = state.sellerProfile.description;
+                    storeSection.append(storeDesc);
+                }
+            } else {
+                const reqTitle = document.createElement('h3');
+                reqTitle.className = 'profile__store-title';
+                reqTitle.textContent = 'Submitted social networks';
+                storeSection.append(reqTitle);
+            }
+
+            if (socialSource?.length) {
+                const socialList = document.createElement('div');
+                socialList.className = 'profile__socials';
+
+                socialSource.forEach((network) => {
+                    const meta = getSocialNetworkMeta(network.name);
+                    const link = document.createElement('a');
+                    link.className = 'profile__social-link';
+                    link.href = network.url;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.innerHTML = `
+                        <span class="profile__social-icon">${meta.svg}</span>
+                        <span class="profile__social-name">${meta.label}</span>
+                    `;
+                    socialList.append(link);
+                });
+
+                storeSection.append(socialList);
+            } else if (state.sellerProfile) {
+                const noSocials = document.createElement('p');
+                noSocials.className = 'profile__store-empty';
+                noSocials.textContent = 'No social networks linked yet.';
+                storeSection.append(noSocials);
+            }
+
+            card.append(storeSection);
+        }
 
         if (state.sellerRequest?.status === SELLER_REQUEST_STATUS.DENIED && state.sellerRequest.reviewNote) {
             const note = document.createElement('p');
@@ -140,6 +218,13 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
         hint.className = 'profile__hint';
         if (state.isBuyer && state.hasSentRequest) {
             hint.textContent = 'Your seller application has been sent and will be answered according to the order in the list.';
+        } else if (state.isBuyer && state.sellerRequest?.status === SELLER_REQUEST_STATUS.DENIED) {
+            const remaining = state.sellerRequest.remainingReapplications;
+            hint.textContent = remaining === 0
+                ? 'Your seller application was rejected and you have reached the maximum of 3 re-applications.'
+                : typeof remaining === 'number'
+                    ? `Your seller application was rejected. You can re-apply with "To be seller" (${remaining} attempt${remaining === 1 ? '' : 's'} remaining).`
+                    : 'Your seller application was rejected. You can re-apply up to 3 times using "To be seller".';
         } else if (state.isBuyer) {
             hint.textContent = 'Want to publish products on Qatu? Submit your application with "To be seller".';
         } else if (state.isSeller) {

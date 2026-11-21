@@ -2,8 +2,10 @@ import './seller-request-view.css';
 import {
     SELLER_REQUEST_VM_STATUS,
     DESCRIPTION_MAX_LENGTH,
+    PHONE_MAX_LENGTH,
     URL_FIELD_COUNT,
 } from '../../viewmodels/seller-request-vm.js';
+import { SOCIAL_NETWORKS, getSocialNetworkMeta } from '../../config/social-networks.js';
 
 function addSummaryItem(summary, labelText, valueText) {
     if (!valueText) return;
@@ -14,6 +16,83 @@ function addSummaryItem(summary, labelText, valueText) {
     value.className = 'seller-request__confirm-value';
     value.textContent = valueText;
     summary.append(label, value);
+}
+
+function createNetworkComboBox({ value, onChange }) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'social-combo';
+
+    let currentName = value || SOCIAL_NETWORKS[0].name;
+    let isOpen = false;
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'social-combo__trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+
+    const menu = document.createElement('ul');
+    menu.className = 'social-combo__menu';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+
+    function renderTrigger() {
+        const meta = getSocialNetworkMeta(currentName);
+        trigger.innerHTML = `
+            <span class="social-combo__icon" style="color: ${meta.color}">${meta.svg}</span>
+            <span class="social-combo__text">${meta.label}</span>
+            <svg class="social-combo__chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        `;
+    }
+
+    function setOpen(nextOpen) {
+        isOpen = nextOpen;
+        menu.hidden = !isOpen;
+        trigger.setAttribute('aria-expanded', String(isOpen));
+        wrapper.classList.toggle('social-combo--open', isOpen);
+    }
+
+    SOCIAL_NETWORKS.forEach((network) => {
+        const option = document.createElement('li');
+        option.className = 'social-combo__option';
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(network.name === currentName));
+        option.innerHTML = `
+            <span class="social-combo__icon" style="color: ${network.color}">${network.svg}</span>
+            <span class="social-combo__text">${network.label}</span>
+        `;
+        option.addEventListener('click', (event) => {
+            event.stopPropagation();
+            currentName = network.name;
+            renderTrigger();
+            menu.querySelectorAll('.social-combo__option').forEach((el, idx) => {
+                el.setAttribute('aria-selected', String(SOCIAL_NETWORKS[idx].name === currentName));
+            });
+            setOpen(false);
+            onChange?.(currentName);
+        });
+        menu.append(option);
+    });
+
+    trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setOpen(!isOpen);
+    });
+
+    const handleDocClick = (event) => {
+        if (!wrapper.contains(event.target)) {
+            setOpen(false);
+        }
+    };
+    document.addEventListener('click', handleDocClick);
+
+    renderTrigger();
+    wrapper.append(trigger, menu);
+
+    return {
+        element: wrapper,
+        cleanup: () => document.removeEventListener('click', handleDocClick),
+    };
 }
 
 export function renderSellerRequest(root, vm, { navigate } = {}) {
@@ -33,9 +112,16 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
     const card = page.querySelector('[data-card]');
     let draftDescription = '';
     let draftTitle = '';
-    let draftUrls = Array(URL_FIELD_COUNT).fill('');
+    let draftPhoneNumber = '';
+    let draftSocials = [{ name: SOCIAL_NETWORKS[0].name, url: '' }];
     let activeModal = null;
     let modalDismissed = false;
+    let comboCleanups = [];
+
+    function clearComboCleanups() {
+        comboCleanups.forEach((fn) => fn());
+        comboCleanups = [];
+    }
 
     function closeModal({ redirect = false } = {}) {
         if (activeModal) {
@@ -61,7 +147,7 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
 
         const badge = document.createElement('span');
         badge.className = 'seller-request__sent-pill';
-        badge.textContent = 'Send';
+        badge.textContent = 'Sent';
 
         const title = document.createElement('h2');
         title.id = 'seller-request-modal-title';
@@ -89,6 +175,7 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
     }
 
     function renderConfirmation(state) {
+        clearComboCleanups();
         const box = document.createElement('div');
         box.className = 'seller-request__confirmation';
 
@@ -101,7 +188,7 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
 
         const sentPill = document.createElement('span');
         sentPill.className = 'seller-request__sent-pill';
-        sentPill.textContent = 'Send';
+        sentPill.textContent = 'Sent';
 
         statusRow.append(title, sentPill);
 
@@ -109,16 +196,21 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
         queueNote.className = 'seller-request__queue-note';
         queueNote.textContent = 'Your request has been sent and will be answered according to the order in the list.';
 
-        const submittedUrls = state.submittedRequest?.urls?.length
-            ? state.submittedRequest.urls
-            : draftUrls.map((item) => item.trim()).filter(Boolean);
+        const submittedSocials = state.submittedRequest?.socialNetworks?.length
+            ? state.submittedRequest.socialNetworks
+            : draftSocials.filter((item) => item.url.trim());
 
         const summary = document.createElement('div');
         summary.className = 'seller-request__confirm-summary';
         addSummaryItem(summary, 'Applicant', state.applicantName);
         addSummaryItem(summary, 'Title', state.submittedRequest?.title || draftTitle.trim() || state.applicantName);
-        if (submittedUrls.length) {
-            addSummaryItem(summary, 'Website / Store URLs', submittedUrls.join('\n'));
+        addSummaryItem(summary, 'Phone number', state.submittedRequest?.phoneNumber || draftPhoneNumber.trim());
+        if (submittedSocials.length) {
+            addSummaryItem(
+                summary,
+                'Social networks',
+                submittedSocials.map((item) => `${item.name}: ${item.url}`).join('\n'),
+            );
         }
         addSummaryItem(summary, 'Description', state.submittedRequest?.description || draftDescription.trim());
 
@@ -141,6 +233,8 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
     }
 
     function renderForm(state) {
+        clearComboCleanups();
+
         const form = document.createElement('form');
         form.className = 'seller-request__form';
         form.noValidate = true;
@@ -175,7 +269,7 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
         const titleLabel = document.createElement('label');
         titleLabel.className = 'seller-request__label';
         titleLabel.htmlFor = 'seller-request-title';
-        titleLabel.textContent = 'Title (optional)';
+        titleLabel.textContent = 'Store title (optional)';
         const titleInput = document.createElement('input');
         titleInput.id = 'seller-request-title';
         titleInput.name = 'title';
@@ -209,52 +303,149 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
             titleGroup.append(titleErr);
         }
 
-        // 3 Website / Store URLs (opcionales)
-        const urlGroup = document.createElement('div');
-        urlGroup.className = 'seller-request__group';
+        // Phone number (obligatorio)
+        const phoneGroup = document.createElement('div');
+        phoneGroup.className = 'seller-request__group';
+        const phoneLabel = document.createElement('label');
+        phoneLabel.className = 'seller-request__label';
+        phoneLabel.htmlFor = 'seller-request-phone';
+        phoneLabel.textContent = 'Phone number *';
 
-        const urlLabel = document.createElement('label');
-        urlLabel.className = 'seller-request__label';
-        urlLabel.htmlFor = 'seller-request-url-0';
-        urlLabel.textContent = 'Website / Store URLs (optional)';
-        urlGroup.append(urlLabel);
+        const phoneInput = document.createElement('input');
+        phoneInput.id = 'seller-request-phone';
+        phoneInput.name = 'phoneNumber';
+        phoneInput.type = 'tel';
+        phoneInput.maxLength = PHONE_MAX_LENGTH;
+        phoneInput.className = 'seller-request__input';
+        phoneInput.placeholder = '+591 70000000';
+        phoneInput.required = true;
+        phoneInput.value = draftPhoneNumber;
+        phoneInput.setAttribute('aria-invalid', String(Boolean(state.phoneError)));
 
-        draftUrls.forEach((value, index) => {
-            const urlInput = document.createElement('input');
-            urlInput.id = `seller-request-url-${index}`;
-            urlInput.name = `url-${index + 1}`;
-            urlInput.type = 'url';
-            urlInput.className = 'seller-request__input';
-            urlInput.placeholder = 'https://example.com';
-            urlInput.required = false;
-            urlInput.value = value;
-
-            const fieldErr = state.urlErrors?.[index] ?? null;
-            urlInput.setAttribute('aria-invalid', String(Boolean(fieldErr)));
-
-            urlInput.addEventListener('input', () => {
-                draftUrls[index] = urlInput.value;
-                vm.clearFieldError();
-            });
-
-            urlGroup.append(urlInput);
-
-            if (fieldErr) {
-                const urlErr = document.createElement('p');
-                urlErr.className = 'seller-request__field-error';
-                urlErr.setAttribute('role', 'alert');
-                urlErr.textContent = fieldErr;
-                urlGroup.append(urlErr);
-            }
+        phoneInput.addEventListener('input', () => {
+            draftPhoneNumber = phoneInput.value;
+            vm.clearFieldError();
         });
 
-        const urlHint = document.createElement('span');
-        urlHint.className = 'seller-request__subhint';
+        phoneGroup.append(phoneLabel, phoneInput);
+        if (state.phoneError) {
+            const phoneErr = document.createElement('p');
+            phoneErr.className = 'seller-request__field-error';
+            phoneErr.setAttribute('role', 'alert');
+            phoneErr.textContent = state.phoneError;
+            phoneGroup.append(phoneErr);
+        }
+
+        // Social Networks with Logo ComboBox (opcionales)
+        const socialGroup = document.createElement('div');
+        socialGroup.className = 'seller-request__group seller-request__group--socials';
+
+        const socialHeader = document.createElement('div');
+        socialHeader.className = 'seller-request__label-row';
+
+        const socialLabel = document.createElement('label');
+        socialLabel.className = 'seller-request__label';
+        socialLabel.textContent = 'Social networks (optional)';
+
+        socialHeader.append(socialLabel);
+        socialGroup.append(socialHeader);
+
+        const socialList = document.createElement('div');
+        socialList.className = 'seller-request__social-list';
+
+        function renderSocialRows() {
+            clearComboCleanups();
+            socialList.replaceChildren();
+
+            draftSocials.forEach((entry, index) => {
+                const rowWrap = document.createElement('div');
+                rowWrap.className = 'seller-request__social-item';
+
+                const row = document.createElement('div');
+                row.className = 'seller-request__social-row';
+
+                const meta = getSocialNetworkMeta(entry.name);
+
+                const urlInput = document.createElement('input');
+                urlInput.id = `seller-request-social-${index}`;
+                urlInput.name = `social-url-${index + 1}`;
+                urlInput.type = 'url';
+                urlInput.className = 'seller-request__input';
+                urlInput.placeholder = meta.placeholder;
+                urlInput.value = entry.url;
+
+                const fieldErr = state.socialErrors?.[index] ?? null;
+                urlInput.setAttribute('aria-invalid', String(Boolean(fieldErr)));
+
+                const combo = createNetworkComboBox({
+                    value: entry.name,
+                    onChange: (nextName) => {
+                        draftSocials[index].name = nextName;
+                        urlInput.placeholder = getSocialNetworkMeta(nextName).placeholder;
+                        vm.clearFieldError();
+                    },
+                });
+                comboCleanups.push(combo.cleanup);
+
+                urlInput.addEventListener('input', () => {
+                    draftSocials[index].url = urlInput.value;
+                    vm.clearFieldError();
+                });
+
+                row.append(combo.element, urlInput);
+
+                if (draftSocials.length > 1) {
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'seller-request__social-remove';
+                    removeBtn.setAttribute('aria-label', `Remove ${entry.name}`);
+                    removeBtn.textContent = '×';
+                    removeBtn.addEventListener('click', () => {
+                        draftSocials.splice(index, 1);
+                        vm.clearFieldError();
+                        renderSocialRows();
+                    });
+                    row.append(removeBtn);
+                }
+
+                rowWrap.append(row);
+
+                if (fieldErr) {
+                    const errEl = document.createElement('p');
+                    errEl.className = 'seller-request__field-error';
+                    errEl.setAttribute('role', 'alert');
+                    errEl.textContent = fieldErr;
+                    rowWrap.append(errEl);
+                }
+
+                socialList.append(rowWrap);
+            });
+
+            if (draftSocials.length < URL_FIELD_COUNT) {
+                const addBtn = document.createElement('button');
+                addBtn.type = 'button';
+                addBtn.className = 'seller-request__social-add';
+                addBtn.textContent = '+ Add social network';
+                addBtn.addEventListener('click', () => {
+                    const used = new Set(draftSocials.map((item) => item.name));
+                    const nextNetwork = SOCIAL_NETWORKS.find((item) => !used.has(item.name)) ?? SOCIAL_NETWORKS[0];
+                    draftSocials.push({ name: nextNetwork.name, url: '' });
+                    renderSocialRows();
+                });
+                socialList.append(addBtn);
+            }
+        }
+
+        renderSocialRows();
+        socialGroup.append(socialList);
+
+        const socialHint = document.createElement('span');
+        socialHint.className = 'seller-request__subhint';
         const urlExample = document.createElement('span');
         urlExample.className = 'seller-request__url-example';
-        urlExample.textContent = 'https://example.com';
-        urlHint.append('Optional. Must start with http:// or https:// (e.g. ', urlExample, ').');
-        urlGroup.append(urlHint);
+        urlExample.textContent = 'https://instagram.com/yourstore';
+        socialHint.append('Optional. Select Instagram, TikTok, X, or Facebook and enter a valid URL (e.g. ', urlExample, ').');
+        socialGroup.append(socialHint);
 
         // Description (obligatorio)
         const descGroup = document.createElement('div');
@@ -304,7 +495,7 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
         queueNote.className = 'seller-request__queue-note';
         queueNote.textContent = 'Your request will be reviewed and answered according to the order in the list.';
 
-        form.append(nameGroup, titleGroup, urlGroup, descGroup, queueNote);
+        form.append(nameGroup, titleGroup, phoneGroup, socialGroup, descGroup, queueNote);
 
         if (state.submitError) {
             const alert = document.createElement('p');
@@ -337,10 +528,12 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
         form.addEventListener('submit', (event) => {
             event.preventDefault();
             draftTitle = titleInput.value;
+            draftPhoneNumber = phoneInput.value;
             draftDescription = textarea.value;
             vm.submit({
                 title: draftTitle,
-                urls: [...draftUrls],
+                phoneNumber: draftPhoneNumber,
+                socialNetworks: draftSocials.map((item) => ({ ...item })),
                 description: draftDescription,
             });
         });
@@ -361,6 +554,7 @@ export function renderSellerRequest(root, vm, { navigate } = {}) {
     const unsubscribe = vm.state.subscribe(render);
 
     return () => {
+        clearComboCleanups();
         closeModal();
         unsubscribe();
         vm.dispose?.();
