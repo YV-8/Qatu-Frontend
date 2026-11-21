@@ -1,10 +1,20 @@
 import { http } from '../core/http-client.js';
 
-// Frontend contract pending backend implementation:
-// GET /products/:id/comments -> [{ id, authorName, content, createdAt }]
-// POST /products/:id/comments { content } -> { id, authorName, content, createdAt }
 const path = (id) => `/products/${encodeURIComponent(id)}/comments`;
+
+// Adapt the API DTO at the boundary; components do not depend on transport names.
+function mapComment(comment) {
+  return {
+    id: comment.id,
+    authorId: comment.author?.id,
+    authorName: comment.author?.name || 'User',
+    content: comment.body,
+    rating: comment.rating,
+    createdAt: comment.createdAt,
+  };
+}
+
 export const productCommentsService = {
-  list: (id) => http.get(path(id)),
-  create: (id, content) => http.post(path(id), { content }),
+  list: async (id) => (await http.get(path(id))).map(mapComment),
+  create: async (id, { body, rating }) => mapComment(await http.post(path(id), { body, rating })),
 };
