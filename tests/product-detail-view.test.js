@@ -66,19 +66,20 @@ test('product detail mounts, renders a loaded product despite unavailable commen
     assert.equal(comments.querySelector('[data-submit]').textContent, 'Comment');
     assert.equal(comments.querySelector('[data-submit]').disabled, true);
     const input = comments.querySelector('textarea');
+    comments.querySelector('[data-stars]').children[4].listeners.get('click')();
     input.value = 'Is this available in blue?';
     input.listeners.get('input')();
     assert.equal(comments.querySelector('[data-submit]').disabled, false);
     http.post = async (path, body) => {
       assert.equal(path, '/products/1/comments');
-      assert.deepEqual(body, { content: 'Is this available in blue?' });
-      return { id: 'new', ...body, authorName: 'Buyer' };
+      assert.deepEqual(body, { body: 'Is this available in blue?', rating: 5 });
+      return { id: 'new', ...body, author: { id: 'buyer', name: 'Buyer' }, createdAt: '2026-11-21T00:00:00Z' };
     };
     comments.querySelector('form').listeners.get('submit')({ preventDefault() {} });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(signIns, 1);
     assert.equal(comments.querySelector('[data-list]').children.length, 1);
-    assert.equal(comments.querySelector('[data-submit]').textContent, 'Comment');
+    assert.equal(comments.querySelector('[data-submit]').textContent, 'Already submitted');
     session.user.set(null);
     assert.equal(comments.querySelector('[data-submit]').textContent, 'Sign in to comment');
     assert.equal(comments.querySelector('[data-submit]').disabled, false);
@@ -109,6 +110,13 @@ test('product detail mounts, renders a loaded product despite unavailable commen
     assert.equal(destination, '/login');
     assert.equal(storage.get('qatu.auth.returnTo'), '/products/1?source=catalog');
     disposeRoute();
+    const { productCommentsService } = await server.ssrLoadModule('/src/models/product-comments-service.js');
+    http.get = async () => [{ id: 42, productId: 1, body: 'A real DTO', rating: 3, author: { id: 'buyer', name: 'Buyer' }, createdAt: '2026-11-21T00:00:00Z' }];
+    const loaded = await productCommentsService.list(1);
+    assert.equal(loaded[0].content, 'A real DTO');
+    assert.equal(loaded[0].authorId, 'buyer');
+    assert.equal(loaded[0].authorName, 'Buyer');
+    assert.equal(loaded[0].rating, 3);
     delete globalThis.window;
     delete globalThis.sessionStorage;
   } finally {
