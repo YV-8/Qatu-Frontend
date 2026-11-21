@@ -34,6 +34,7 @@ import { renderProfile } from '../views/profile/profile-view.js';
 import { createSellerRequestVm } from '../viewmodels/seller-request-vm.js';
 import { renderSellerRequest } from '../views/seller-request/seller-request-view.js';
 import { authModel } from '../models/auth-model.js';
+import { rememberPage } from '../core/return-to.js';
 
 // Route metadata consumed by the router guard: session + optional allowed roles.
 const GUEST_ONLY_META = Object.freeze({ guestOnly: true });

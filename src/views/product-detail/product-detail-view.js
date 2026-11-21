@@ -1,9 +1,11 @@
 import './product-detail-view.css';
+import { createCommentsTemplate } from './templates/comments.js';
+import { createProductCommentsVm } from '../../viewmodels/product-comments-vm.js';
+import { productCommentsService } from '../../models/product-comments-service.js';
 import { createBreadcrumbs } from './templates/breadcrumbs.js';
 import { createImageGallery } from './templates/image-gallery.js';
 import { createAvailabilityBadge } from './templates/badge.js';
-import { createRatingTemplate } from './templates/rating-control.js';
-import { createProductRatingVm } from '../../viewmodels/product-rating-vm.js';
+import { createRating } from './templates/rating.js';
 import { session } from '../../viewmodels/session-store.js';
 import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
@@ -41,6 +43,28 @@ export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
   const content = section.querySelector('[data-content]');
   const relatedVm = createRelatedProductsVm();
   const disposeRelated = renderRelatedProducts(section, relatedVm, { onAddToCart });
+
+  const commentsHost = document.createElement('div');
+  section.append(commentsHost);
+  let disposeComments = () => {};
+  let commentsFor = null;
+
+  function syncComments(state) {
+    const productId = state.status === DETAIL_STATUS.READY ? state.product?.id : null;
+    if (productId === commentsFor) return;
+    disposeComments();
+    disposeComments = () => {};
+    commentsHost.replaceChildren();
+    commentsFor = productId;
+    if (productId == null) return;
+    const commentsVm = createProductCommentsVm(productId, {
+      service: productCommentsService, userObservable: session.user, onSignIn,
+    });
+    const comments = createCommentsTemplate(commentsVm);
+    disposeComments = comments.dispose;
+    commentsHost.append(comments.element);
+    commentsVm.load();
+  }
 
   let relatedLoadedFor = null;
   let disposeRating = () => {};
@@ -214,8 +238,7 @@ export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
 
   /** Pinta el estado actual del viewmodel. */
   function render(state) {
-    disposeRating();
-    disposeRating = () => {};
+    syncComments(state);
     switch (state.status) {
       case DETAIL_STATUS.LOADING:
         content.replaceChildren(renderLoading());
@@ -241,7 +264,7 @@ export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
   });
 
   return () => {
-    disposeRating();
+    disposeComments();
     unsubscribeDetail();
     disposeRelated();
   };
