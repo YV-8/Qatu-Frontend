@@ -10,6 +10,7 @@ import '../views/cart/cart-view.js';
 import '../views/purchase-confirmation/purchase-confirmation-view.js';
 import { createPurchaseConfirmationVm } from '../viewmodels/purchase-confirmation-vm.js';
 import { createAddToCart } from './cart-actions.js';
+import { rememberPage } from '../core/return-to.js';
 import { CATALOG_SORT_OPTIONS, SORT_OPTIONS } from '../models/product-sort-options.js';
 import { createSellerProductsVm } from '../viewmodels/seller-products-vm.js';
 import { renderSellerProducts } from '../views/seller-products/seller-products-view.js';
