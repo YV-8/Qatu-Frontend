@@ -241,12 +241,17 @@ export const authModel = {
             const resolvedName = useCurrentName
                 ? active.name
                 : (cleanName(meName, active.email) || active.name);
+            const store = me?.store ?? me?.sellerProfile ?? null;
             const user = {
                 ...active,
-                id: me?.userId ?? active.id,
+                id: me?.id ?? me?.userId ?? active.id,
                 name: resolvedName,
                 role: normalizeRole(me?.role ?? active.role),
                 isActive: me?.isActive ?? active.isActive ?? true,
+                phoneNumber: me?.phoneNumber ?? store?.phoneNumber ?? active.phoneNumber ?? '',
+                sellerProfile: store,
+                storeTitle: store?.title ?? store?.storeName ?? me?.storeName ?? me?.storeTitle ?? active.storeTitle ?? null,
+                storeDescription: store?.description ?? me?.storeDescription ?? active.storeDescription ?? null,
             };
             return setSession({ token: getAuthToken() ?? token, user });
         } catch (error) {

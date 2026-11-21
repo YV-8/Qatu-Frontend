@@ -1,6 +1,7 @@
 import { Observable } from '../core/observable.js';
 import { session } from './session-store.js';
 import { sellerRequestModel } from '../models/seller-request-model.js';
+import { SOCIAL_NETWORKS } from '../config/social-networks.js';
 
 export const SELLER_REQUEST_VM_STATUS = Object.freeze({
     IDLE: 'idle',
@@ -9,15 +10,32 @@ export const SELLER_REQUEST_VM_STATUS = Object.freeze({
     ERROR: 'error',
 });
 
-export const URL_FIELD_COUNT = 3;
+export const URL_FIELD_COUNT = 4;
+export const PHONE_MAX_LENGTH = 30;
 export const DESCRIPTION_MIN_LENGTH = 10;
 export const DESCRIPTION_MAX_LENGTH = 500;
+
+const VALID_NETWORK_NAMES = new Set(SOCIAL_NETWORKS.map((item) => item.name.toLowerCase()));
 
 export function validateTitle(value) {
     const text = String(value ?? '').trim();
     if (!text) return null; // Optional: falls back to the user's account name
     if (text.length < 3) {
         return 'Title must be at least 3 characters, or leave it blank to use your user name.';
+    }
+    if (text.length > 100) {
+        return 'Title cannot exceed 100 characters.';
+    }
+    return null;
+}
+
+export function validatePhoneNumber(value) {
+    const text = String(value ?? '').trim();
+    if (!text) {
+        return 'Phone number is required.';
+    }
+    if (text.length > PHONE_MAX_LENGTH) {
+        return `Phone number cannot exceed ${PHONE_MAX_LENGTH} characters.`;
     }
     return null;
 }
@@ -26,7 +44,7 @@ export function validateUrl(value) {
     const raw = String(value ?? '').trim();
     if (!raw) return null; // Optional field
     if (!/^https?:\/\//i.test(raw)) {
-        return 'URL must start with http:// or https:// (e.g. https://example.com).';
+        return 'URL must start with http:// or https:// (e.g. https://instagram.com/yourstore).';
     }
     try {
         const parsed = new URL(raw);
@@ -35,11 +53,11 @@ export function validateUrl(value) {
         }
         const host = parsed.hostname;
         if (!host || !host.includes('.') || host.startsWith('.') || host.endsWith('.')) {
-            return 'Enter a valid URL domain (e.g. https://example.com).';
+            return 'Enter a valid URL domain (e.g. https://instagram.com/yourstore).';
         }
         return null;
     } catch {
-        return 'Enter a valid URL starting with http:// or https:// (e.g. https://example.com).';
+        return 'Enter a valid URL starting with http:// or https://.';
     }
 }
 
@@ -57,8 +75,6 @@ export function validateSellerRequestDescription(value) {
     return null;
 }
 
-const emptyUrlErrors = () => Array(URL_FIELD_COUNT).fill(null);
-
 export function createSellerRequestVm({
     userObservable = session.user,
     requestModel = sellerRequestModel,
@@ -68,7 +84,8 @@ export function createSellerRequestVm({
         applicantName: userObservable?.value?.name ?? 'Buyer',
         applicantEmail: userObservable?.value?.email ?? '',
         titleError: null,
-        urlErrors: emptyUrlErrors(),
+        phoneError: null,
+        socialErrors: [],
         fieldError: null,
         submitError: null,
         isConflict: false,
@@ -88,14 +105,21 @@ export function createSellerRequestVm({
 
     function clearFieldError() {
         const current = state.value;
-        const hasUrlErrors = current.urlErrors?.some(Boolean);
-        if (!current.titleError && !hasUrlErrors && !current.fieldError && !current.submitError) {
+        const hasSocialErrors = current.socialErrors?.some(Boolean);
+        if (
+            !current.titleError
+            && !current.phoneError
+            && !hasSocialErrors
+            && !current.fieldError
+            && !current.submitError
+        ) {
             return;
         }
         state.set({
             ...current,
             titleError: null,
-            urlErrors: emptyUrlErrors(),
+            phoneError: null,
+            socialErrors: [],
             fieldError: null,
             submitError: null,
             isConflict: false,
@@ -105,19 +129,39 @@ export function createSellerRequestVm({
         });
     }
 
-    async function submit({ title, urls = [], description } = {}) {
-        const normalizedUrls = Array.from({ length: URL_FIELD_COUNT }, (_, i) =>
-            String(urls?.[i] ?? '').trim());
+    async function submit({ title, phoneNumber, socialNetworks = [], description } = {}) {
         const titleError = validateTitle(title);
-        const urlErrors = normalizedUrls.map((item) => validateUrl(item));
+        const phoneError = validatePhoneNumber(phoneNumber);
         const fieldError = validateSellerRequestDescription(description);
 
-        if (titleError || urlErrors.some(Boolean) || fieldError) {
+        const normalizedSocials = (Array.isArray(socialNetworks) ? socialNetworks : []).map((item) => ({
+            name: String(item?.name ?? '').trim(),
+            url: String(item?.url ?? '').trim(),
+        }));
+
+        const seenNames = new Set();
+        const socialErrors = normalizedSocials.map((item) => {
+            if (!item.url) return null;
+            if (!VALID_NETWORK_NAMES.has(item.name.toLowerCase())) {
+                return 'Select Instagram, TikTok, X, or Facebook.';
+            }
+            const urlErr = validateUrl(item.url);
+            if (urlErr) return urlErr;
+            const key = item.name.toLowerCase();
+            if (seenNames.has(key)) {
+                return `You can only add ${item.name} once.`;
+            }
+            seenNames.add(key);
+            return null;
+        });
+
+        if (titleError || phoneError || socialErrors.some(Boolean) || fieldError) {
             state.set({
                 ...state.value,
                 status: SELLER_REQUEST_VM_STATUS.ERROR,
                 titleError,
-                urlErrors,
+                phoneError,
+                socialErrors,
                 fieldError,
                 submitError: null,
                 isConflict: false,
@@ -129,26 +173,29 @@ export function createSellerRequestVm({
             ...state.value,
             status: SELLER_REQUEST_VM_STATUS.SUBMITTING,
             titleError: null,
-            urlErrors: emptyUrlErrors(),
+            phoneError: null,
+            socialErrors: [],
             fieldError: null,
             submitError: null,
             isConflict: false,
         });
 
         try {
-            const filledUrls = normalizedUrls.filter(Boolean);
+            const filledSocials = normalizedSocials.filter((item) => item.url);
             const effectiveTitle = String(title ?? '').trim()
                 || (userObservable?.value?.name ?? 'Buyer');
             const submittedRequest = await requestModel.submit({
                 title: effectiveTitle,
-                urls: filledUrls,
+                phoneNumber: String(phoneNumber ?? '').trim(),
+                socialNetworks: filledSocials,
                 description,
             });
             state.set({
                 ...state.value,
                 status: SELLER_REQUEST_VM_STATUS.SUCCESS,
                 titleError: null,
-                urlErrors: emptyUrlErrors(),
+                phoneError: null,
+                socialErrors: [],
                 fieldError: null,
                 submitError: null,
                 isConflict: false,
@@ -160,7 +207,8 @@ export function createSellerRequestVm({
                 ...state.value,
                 status: SELLER_REQUEST_VM_STATUS.ERROR,
                 titleError: null,
-                urlErrors: emptyUrlErrors(),
+                phoneError: null,
+                socialErrors: [],
                 fieldError: null,
                 submitError: error?.message || 'Could not submit your seller application.',
                 isConflict: Boolean(error?.isConflict || error?.status === 409),

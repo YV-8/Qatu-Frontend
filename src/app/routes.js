@@ -25,9 +25,11 @@ import { createRegisterPage } from '../views/register/register.js';
 import { createAuthCallbackPage } from '../views/auth-callback/auth-callback.js';
 import { createAdminDashboardVm } from '../viewmodels/admin-dashboard-vm.js';
 import { createAdminSellerRequestsVm } from '../viewmodels/admin-seller-requests-vm.js';
+import { createAdminSellerRequestDetailVm } from '../viewmodels/admin-seller-request-detail-vm.js';
 import { createAdminUsersVm } from '../viewmodels/admin-users-vm.js';
 import { renderAdminDashboard } from '../views/admin/admin-dashboard-view.js';
 import { renderAdminSellerRequests } from '../views/admin/admin-seller-requests-view.js';
+import { renderAdminSellerRequestDetail } from '../views/admin/admin-seller-request-detail-view.js';
 import { renderAdminUsers } from '../views/admin/admin-users-view.js';
 import { createProfileVm } from '../viewmodels/profile-vm.js';
 import { renderProfile } from '../views/profile/profile-view.js';
@@ -236,12 +238,8 @@ export function createRoutes({
         // Admin workspace (FE-US-20). Guarded by ADMIN_META: no session ->
         // /login, non-admin -> home.
         '/admin': adminRoute(() => {
-            const viewModel = createAdminDashboardVm();
-            return mounter.mount((root) => {
-                const dispose = renderAdminDashboard(root, viewModel);
-                viewModel.load();
-                return dispose;
-            });
+            navigate('/');
+            return () => {};
         }),
 
         '/admin/seller-requests': adminRoute(() => {
@@ -249,6 +247,15 @@ export function createRoutes({
             return mounter.mount((root) => {
                 const dispose = renderAdminSellerRequests(root, viewModel);
                 viewModel.load();
+                return dispose;
+            });
+        }),
+
+        '/admin/seller-requests/:id': adminRoute(({ params }) => {
+            const viewModel = createAdminSellerRequestDetailVm();
+            return mounter.mount((root) => {
+                const dispose = renderAdminSellerRequestDetail(root, viewModel);
+                viewModel.load(params.id);
                 return dispose;
             });
         }),

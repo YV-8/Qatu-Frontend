@@ -6,6 +6,8 @@ import { USER_ROLES, ROLE_LABELS } from '../config/roles.js';
 function buildState(user, sellerRequest = null, loadingRequest = false) {
     const role = user?.role ?? USER_ROLES.BUYER;
     const isActive = user?.isActive !== false;
+    const isSeller = role === USER_ROLES.SELLER;
+    const sellerProfile = user?.sellerProfile ?? null;
     return {
         user: user
             ? {
@@ -16,11 +18,19 @@ function buildState(user, sellerRequest = null, loadingRequest = false) {
                 roleLabel: ROLE_LABELS[role] ?? role,
                 isActive,
                 activeLabel: isActive ? 'Active' : 'Inactive',
+                phoneNumber: user.phoneNumber ?? '',
+                storeTitle: isSeller
+                    ? (sellerProfile?.storeName ?? sellerProfile?.title ?? user.storeTitle ?? user.name ?? 'Seller Store')
+                    : null,
+                storeDescription: isSeller
+                    ? (sellerProfile?.description ?? user.storeDescription ?? 'Verified seller store on Qatu.')
+                    : null,
             }
             : null,
         isBuyer: role === USER_ROLES.BUYER,
-        isSeller: role === USER_ROLES.SELLER,
+        isSeller,
         isAdmin: role === USER_ROLES.ADMIN,
+        sellerProfile,
         sellerRequest,
         hasSentRequest: sellerRequest?.status === SELLER_REQUEST_STATUS.SENT,
         loadingRequest,

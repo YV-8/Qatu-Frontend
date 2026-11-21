@@ -36,6 +36,7 @@ export function createAdminUsersVm({ model = adminUsersModel } = {}) {
         savingId: null,
         pendingRole: null,
         actionError: null,
+        actionMessage: null,
         error: null,
     });
 
@@ -46,6 +47,7 @@ export function createAdminUsersVm({ model = adminUsersModel } = {}) {
             status: ADMIN_USERS_STATUS.LOADING,
             page,
             actionError: null,
+            actionMessage: null,
             error: null,
         });
         try {
@@ -60,6 +62,7 @@ export function createAdminUsersVm({ model = adminUsersModel } = {}) {
                 savingId: null,
                 pendingRole: null,
                 actionError: null,
+                actionMessage: null,
                 error: null,
             });
         } catch (error) {
@@ -89,10 +92,14 @@ export function createAdminUsersVm({ model = adminUsersModel } = {}) {
             savingId: id,
             pendingRole: role,
             actionError: null,
+            actionMessage: null,
         });
         try {
             const updated = await model.updateRole(id, role);
             if (!updated) throw new Error('The user could not be updated.');
+            const targetUser = state.value.users.find((u) => String(u.id) === id);
+            const displayName = updated.name ?? targetUser?.name ?? 'User';
+            const nextRole = updated.role ?? role;
             state.set({
                 ...state.value,
                 users: state.value.users.map((user) => (
@@ -101,6 +108,7 @@ export function createAdminUsersVm({ model = adminUsersModel } = {}) {
                 savingId: null,
                 pendingRole: null,
                 actionError: null,
+                actionMessage: `Saved: ${displayName} is now ${nextRole}.`,
             });
         } catch (error) {
             state.set({
@@ -108,8 +116,13 @@ export function createAdminUsersVm({ model = adminUsersModel } = {}) {
                 savingId: null,
                 pendingRole: null,
                 actionError: error?.message || 'The role could not be changed.',
+                actionMessage: null,
             });
         }
+    }
+
+    function clearMessage() {
+        state.set({ ...state.value, actionMessage: null });
     }
 
     function setPage(page) {
@@ -119,8 +132,9 @@ export function createAdminUsersVm({ model = adminUsersModel } = {}) {
     return {
         state,
         load,
-        retry: load,
-        setPage,
+        retry: () => load({ page: state.value.page }),
         changeRole,
+        clearMessage,
+        setPage,
     };
 }

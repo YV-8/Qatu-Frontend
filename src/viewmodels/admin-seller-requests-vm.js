@@ -18,6 +18,7 @@ export const REQUEST_STATUS_PRESENTATION = Object.freeze({
     [SELLER_REQUEST_STATUS.PENDING]: { label: 'PENDING', tone: 'muted' },
     [SELLER_REQUEST_STATUS.APPROVED]: { label: 'APPROVED', tone: 'success' },
     [SELLER_REQUEST_STATUS.DENIED]: { label: 'DENIED', tone: 'danger' },
+    REJECTED: { label: 'DENIED', tone: 'danger' },
 });
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

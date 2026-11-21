@@ -26,6 +26,7 @@ export const ROUTE_ROLES = Object.freeze({
     '/seller/products/:id/edit': [USER_ROLES.SELLER],
     '/statistics': [USER_ROLES.SELLER],
     '/admin/seller-requests': [USER_ROLES.ADMIN],
+    '/admin/seller-requests/:id': [USER_ROLES.ADMIN],
     '/admin/users': [USER_ROLES.ADMIN],
     '/chat': Object.values(USER_ROLES),
     '/notifications': Object.values(USER_ROLES),

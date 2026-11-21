@@ -1,6 +1,7 @@
 export const NAV_ITEMS = [
     { id: 'dashboard', label: 'Dashboard', href: '/', alsoActiveOn: ['/product'], roles: ['buyer', 'seller', 'admin'] },
-    { id: 'administration', icon: 'administration', label: 'Administration', href: '/admin', alsoActiveOn: ['/admin/seller-requests', '/admin/users'], requiresAuth: true, roles: ['admin'] },
+    { id: 'seller-requests', icon: 'seller-requests', label: 'Seller requests', href: '/admin/seller-requests', alsoActiveOn: ['/admin/seller-requests/'], requiresAuth: true, roles: ['admin'] },
+    { id: 'admin-users', icon: 'users', label: 'Manage users', href: '/admin/users', requiresAuth: true, roles: ['admin'] },
     { id: 'notifications', label: 'Notifications', href: '/notifications', requiresAuth: true, badge: 'notifications', roles: ['buyer', 'seller', 'admin'] },
     { id: 'statistics', label: 'Statistics', href: '/statistics', requiresAuth: true, roles: ['seller', 'admin'] },
     { id: 'chat', label: 'Chat', href: '/chat', requiresAuth: true, roles: ['buyer', 'seller', 'admin'] },

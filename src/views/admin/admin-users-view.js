@@ -3,6 +3,7 @@ import { USER_ROLES } from '../../models/admin-users-model.js';
 import {
     createAdminPage,
     createErrorBanner,
+    createSuccessBanner,
     createSkeletonRows,
 } from './admin-layout.js';
 import { ADMIN_USERS_STATUS } from '../../viewmodels/admin-users-vm.js';
@@ -120,10 +121,12 @@ export function renderAdminUsers(root, vm) {
     }
 
     function render(state) {
-        // Load failures and role-change failures share one banner slot.
+        // Load failures, role-change failures and save confirmations share the top banner slot.
         const bannerMessage = state.error ?? state.actionError;
         if (bannerMessage) {
             errorSlot.replaceChildren(createErrorBanner(bannerMessage, state.error ? vm.retry : null));
+        } else if (state.actionMessage) {
+            errorSlot.replaceChildren(createSuccessBanner(state.actionMessage, vm.clearMessage));
         } else {
             errorSlot.replaceChildren();
         }

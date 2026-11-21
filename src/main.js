@@ -24,8 +24,7 @@ function routeGuard({ meta }) {
     const user = session.user.value;
     if (meta.guestOnly) {
         if (!user || authVm.state.value.status === AUTH_STATUS.SUBMITTING) return null;
-        const returnTo = consumeReturnTo();
-        return user.role === 'admin' && !returnTo.startsWith('/admin') ? '/admin' : returnTo;
+        return consumeReturnTo();
     }
     if (!user) return '/login';
     if (meta.roles?.length && !meta.roles.includes(user.role)) return '/';

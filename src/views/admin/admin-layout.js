@@ -41,26 +41,11 @@ export function createAdminPage({ title, intro, eyebrow = 'Admin workspace', act
         header.append(introEl);
     }
 
-    const tabs = document.createElement('nav');
-    tabs.className = 'admin__tabs';
-    tabs.setAttribute('aria-label', 'Admin sections');
-    ADMIN_TABS.forEach((tab) => {
-        const link = document.createElement('a');
-        link.className = 'admin__tab';
-        link.href = tab.href;
-        link.textContent = tab.label;
-        if (tab.id === activeTab) {
-            link.classList.add('is-active');
-            link.setAttribute('aria-current', 'page');
-        }
-        tabs.append(link);
-    });
-
     const body = document.createElement('div');
     body.className = 'admin__body';
     body.setAttribute('aria-live', 'polite');
 
-    page.append(header, tabs, body);
+    page.append(header, body);
     return { page, body };
 }
 
@@ -80,6 +65,27 @@ export function createErrorBanner(message, onRetry) {
         retry.textContent = 'Retry';
         retry.addEventListener('click', onRetry);
         banner.append(retry);
+    }
+
+    return banner;
+}
+
+/** Creates a page-level confirmation banner with an optional dismiss action. */
+export function createSuccessBanner(message, onDismiss) {
+    const banner = document.createElement('div');
+    banner.className = 'admin__success';
+    banner.setAttribute('role', 'status');
+
+    const text = document.createElement('span');
+    text.textContent = message;
+    banner.append(text);
+
+    if (onDismiss) {
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = 'Close';
+        close.addEventListener('click', onDismiss);
+        banner.append(close);
     }
 
     return banner;
