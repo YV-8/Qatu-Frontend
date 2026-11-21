@@ -33,6 +33,7 @@ import { renderProfile } from '../views/profile/profile-view.js';
 import { createSellerRequestVm } from '../viewmodels/seller-request-vm.js';
 import { renderSellerRequest } from '../views/seller-request/seller-request-view.js';
 import { authModel } from '../models/auth-model.js';
+import { rememberPage } from '../core/return-to.js';
 
 // Route metadata consumed by the router guard: session + optional allowed roles.
 const GUEST_ONLY_META = Object.freeze({ guestOnly: true });
@@ -153,7 +154,13 @@ export function createRoutes({
         '/products/:id': ({ params }) => {
             const viewModel = createProductDetailVm();
             return mounter.mount((root) => {
-                const disposeDetail = renderProductDetail(root, viewModel, { onAddToCart: addToCart });
+                const disposeDetail = renderProductDetail(root, viewModel, {
+                    onAddToCart: addToCart,
+                    onSignIn: () => {
+                        rememberPage(`${window.location.pathname}${window.location.search}`);
+                        navigate('/login');
+                    },
+                });
                 const unsubscribeNotFound = viewModel.state.subscribe((state) => {
                     if (state.status === DETAIL_STATUS.NOT_FOUND) navigate('/404');
                 });
