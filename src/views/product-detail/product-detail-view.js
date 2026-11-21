@@ -5,7 +5,8 @@ import { productCommentsService } from '../../models/product-comments-service.js
 import { createBreadcrumbs } from './templates/breadcrumbs.js';
 import { createImageGallery } from './templates/image-gallery.js';
 import { createAvailabilityBadge } from './templates/badge.js';
-import { createRating } from './templates/rating.js';
+import { createRatingTemplate } from './templates/rating-control.js';
+import { createProductRatingVm } from '../../viewmodels/product-rating-vm.js';
 import { session } from '../../viewmodels/session-store.js';
 import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
@@ -46,14 +47,14 @@ export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
 
   const commentsHost = document.createElement('div');
   section.append(commentsHost);
-  let disposeComments = () => {};
+  let disposeComments = () => { };
   let commentsFor = null;
 
   function syncComments(state) {
     const productId = state.status === DETAIL_STATUS.READY ? state.product?.id : null;
     if (productId === commentsFor) return;
     disposeComments();
-    disposeComments = () => {};
+    disposeComments = () => { };
     commentsHost.replaceChildren();
     commentsFor = productId;
     if (productId == null) return;
@@ -67,7 +68,7 @@ export function renderProductDetail(root, vm, { onAddToCart, onSignIn } = {}) {
   }
 
   let relatedLoadedFor = null;
-  let disposeRating = () => {};
+  let disposeRating = () => { };
   function loadRelatedIfReady(state) {
     if (state.status !== DETAIL_STATUS.READY || !state.product) return;
     if (state.product.id === relatedLoadedFor) return;
