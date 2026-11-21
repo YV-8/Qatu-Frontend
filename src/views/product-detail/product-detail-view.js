@@ -5,7 +5,8 @@ import { productCommentsService } from '../../models/product-comments-service.js
 import { createBreadcrumbs } from './templates/breadcrumbs.js';
 import { createImageGallery } from './templates/image-gallery.js';
 import { createAvailabilityBadge } from './templates/badge.js';
-import { createRating } from './templates/rating.js';
+import { createRatingTemplate } from './templates/rating-control.js';
+import { createProductRatingVm } from '../../viewmodels/product-rating-vm.js';
 import { session } from '../../viewmodels/session-store.js';
 import { formatPrice } from '../../utils/format-price.js';
 import { DETAIL_STATUS } from '../../viewmodels/product-detail-vm.js';
