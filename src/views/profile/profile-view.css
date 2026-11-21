@@ -31,8 +31,8 @@
   flex-direction: column;
   gap: var(--space-6);
   padding: var(--space-8);
-  background: linear-gradient(145deg, #4b8c73 0%, #60a388 100%);
-  border: var(--border-width) solid #79b89f;
+  background: linear-gradient(145deg, #264b35, 0%, #4b8c73 100%);
+  border: var(--border-width) solid, #315f43;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   color: #ffffff;
@@ -41,6 +41,11 @@
 .profile__card--buyer {
   background: linear-gradient(145deg, #a96559 0%, #b97568 100%);
   border-color: #cc8f83;
+}
+
+.profile__card--admin {
+  background: linear-gradient(145deg, #5b477e 0%, #6d5794 100%);
+  border-color: #8771ad;
 }
 
 .profile__identity {
@@ -353,4 +358,3 @@
     grid-template-columns: 1fr;
   }
 }
-

@@ -44,7 +44,11 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
         card.replaceChildren();
         const user = state.user;
         if (!user) return;
-        card.className = state.isBuyer ? 'profile__card profile__card--buyer' : 'profile__card';
+        card.className = state.isBuyer
+            ? 'profile__card profile__card--buyer'
+            : state.isAdmin
+                ? 'profile__card profile__card--admin'
+                : 'profile__card';
 
         const identity = document.createElement('div');
         identity.className = 'profile__identity';
@@ -108,21 +112,12 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
                     ctaArea.append(beSellerLink);
                 }
             }
-        } else if (state.isSeller) {
-            const productsLink = document.createElement('a');
-            productsLink.className = 'profile__workspace-btn';
-            productsLink.href = '/seller/products';
-            productsLink.textContent = 'My products';
-            ctaArea.append(productsLink);
-        } else if (state.isAdmin) {
-            const adminLink = document.createElement('a');
-            adminLink.className = 'profile__workspace-btn';
-            adminLink.href = '/admin/seller-requests';
-            adminLink.textContent = 'Seller requests';
-            ctaArea.append(adminLink);
         }
 
-        identity.append(identityMain, ctaArea);
+        identity.append(identityMain);
+        if (ctaArea.children.length > 0) {
+            identity.append(ctaArea);
+        }
 
         const activeField = createField('Is active', user.activeLabel);
         const activeValue = activeField.querySelector('.profile__field-value');
@@ -148,34 +143,20 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
 
         card.append(identity, fields);
 
-        const socialSource = state.sellerProfile?.socialNetworks?.length
-            ? state.sellerProfile.socialNetworks
-            : (state.hasSentRequest ? state.sellerRequest?.socialNetworks : []);
+        const socialSource = state.isSeller
+            ? (state.sellerProfile?.socialNetworks ?? [])
+            : [];
 
-        if (state.sellerProfile || socialSource?.length) {
+        if (state.isSeller) {
             const storeSection = document.createElement('section');
             storeSection.className = 'profile__store';
 
-            if (state.sellerProfile) {
-                const storeTitle = document.createElement('h3');
-                storeTitle.className = 'profile__store-title';
-                storeTitle.textContent = state.sellerProfile.title || 'Seller store';
-                storeSection.append(storeTitle);
+            const socialsTitle = document.createElement('h3');
+            socialsTitle.className = 'profile__store-title';
+            socialsTitle.textContent = 'Social networks';
+            storeSection.append(socialsTitle);
 
-                if (state.sellerProfile.description) {
-                    const storeDesc = document.createElement('p');
-                    storeDesc.className = 'profile__store-desc';
-                    storeDesc.textContent = state.sellerProfile.description;
-                    storeSection.append(storeDesc);
-                }
-            } else {
-                const reqTitle = document.createElement('h3');
-                reqTitle.className = 'profile__store-title';
-                reqTitle.textContent = 'Submitted social networks';
-                storeSection.append(reqTitle);
-            }
-
-            if (socialSource?.length) {
+            if (socialSource.length) {
                 const socialList = document.createElement('div');
                 socialList.className = 'profile__socials';
 
@@ -194,7 +175,7 @@ export function renderProfile(root, vm, { navigate, onLogout } = {}) {
                 });
 
                 storeSection.append(socialList);
-            } else if (state.sellerProfile) {
+            } else {
                 const noSocials = document.createElement('p');
                 noSocials.className = 'profile__store-empty';
                 noSocials.textContent = 'No social networks linked yet.';

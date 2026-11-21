@@ -72,10 +72,16 @@ export function renderAdminSellerRequests(root, vm) {
         const tableBody = document.createElement('tbody');
         requests.forEach((request) => {
             const row = document.createElement('tr');
+            row.className = 'admin-table__row--clickable';
 
             const name = document.createElement('td');
             name.className = 'admin-table__name';
-            name.textContent = request.name;
+
+            const link = document.createElement('a');
+            link.className = 'admin-table__link';
+            link.href = `/admin/seller-requests/${encodeURIComponent(String(request.id))}`;
+            link.textContent = request.name;
+            name.append(link);
 
             const date = document.createElement('td');
             date.textContent = request.dateLabel;
@@ -83,6 +89,11 @@ export function renderAdminSellerRequests(root, vm) {
             const status = document.createElement('td');
             // `statusTone` uses the same values as BADGE_TONES (muted/success/danger).
             status.append(createBadge(request.statusLabel, request.statusTone));
+
+            row.addEventListener('click', (event) => {
+                if (event.target.closest('a')) return;
+                link.click();
+            });
 
             row.append(name, date, status);
             tableBody.append(row);

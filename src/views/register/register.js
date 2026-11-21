@@ -114,7 +114,7 @@ export function createRegisterPage(authVm, navigate) {
     const view = document.createElement('register-view');
     const onSuccess = () => {
         showToast('Successful login');
-        navigate(session.user.value?.role === 'admin' ? '/admin' : consumeReturnTo());
+        navigate(consumeReturnTo());
     };
 
     view.addEventListener('register-submit', async (event) => {
