@@ -238,12 +238,8 @@ export function createRoutes({
         // Admin workspace (FE-US-20). Guarded by ADMIN_META: no session ->
         // /login, non-admin -> home.
         '/admin': adminRoute(() => {
-            const viewModel = createAdminDashboardVm();
-            return mounter.mount((root) => {
-                const dispose = renderAdminDashboard(root, viewModel);
-                viewModel.load();
-                return dispose;
-            });
+            navigate('/');
+            return () => {};
         }),
 
         '/admin/seller-requests': adminRoute(() => {
