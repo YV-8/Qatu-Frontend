@@ -35,12 +35,15 @@ import { createProfileVm } from '../viewmodels/profile-vm.js';
 import { renderProfile } from '../views/profile/profile-view.js';
 import { createSellerRequestVm } from '../viewmodels/seller-request-vm.js';
 import { renderSellerRequest } from '../views/seller-request/seller-request-view.js';
+import { createPurchaseHistoryVm } from '../viewmodels/purchase-history-vm.js';
+import { renderPurchaseHistory } from '../views/purchase-history/purchase-history-view.js';
 import { authModel } from '../models/auth-model.js';
 
 // Route metadata consumed by the router guard: session + optional allowed roles.
 const GUEST_ONLY_META = Object.freeze({ guestOnly: true });
 const AUTH_META = Object.freeze({ requiresAuth: true });
 const BUYER_META = Object.freeze({ requiresAuth: true, roles: ['buyer'] });
+const BUYER_OR_SELLER_META = Object.freeze({ requiresAuth: true, roles: ['buyer', 'seller'] });
 const SELLER_META = Object.freeze({ requiresAuth: true, roles: ['seller'] });
 const SELLER_OR_ADMIN_META = Object.freeze({ requiresAuth: true, roles: ['seller', 'admin'] });
 const ADMIN_META = Object.freeze({ requiresAuth: true, roles: ['admin'] });
@@ -240,7 +243,7 @@ export function createRoutes({
         // /login, non-admin -> home.
         '/admin': adminRoute(() => {
             navigate('/');
-            return () => {};
+            return () => { };
         }),
 
         '/admin/seller-requests': adminRoute(() => {
@@ -271,10 +274,16 @@ export function createRoutes({
         }),
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
-        '/chat': guardedRoute(AUTH_META, placeholderPage('Chat')),
         '/notifications': guardedRoute(AUTH_META, placeholderPage('Notifications')),
         '/statistics': guardedRoute(SELLER_OR_ADMIN_META, placeholderPage('Statistics')),
-        '/orders': guardedRoute(BUYER_META, placeholderPage('Purchase history')),
+        '/orders': guardedRoute(BUYER_OR_SELLER_META, () => {
+            const viewModel = createPurchaseHistoryVm();
+            return mounter.mount((root) => {
+                const dispose = renderPurchaseHistory(root, viewModel);
+                viewModel.load();
+                return dispose;
+            });
+        }),
         '/profile': guardedRoute(AUTH_META, () => {
             const viewModel = createProfileVm();
             return mounter.mount((root) => {
