@@ -35,6 +35,11 @@
   color: var(--color-secondary, #3f6b3f);
 }
 
+.purchase-card--cancelled .icon-container,
+.purchase-card--error .icon-container {
+  background: var(--color-error-soft, #fee2e2);
+}
+
 img {
   width: 44px;
   height: 44px;
@@ -50,6 +55,28 @@ h1 {
   margin: 0;
   color: var(--color-text-muted, #5b5c52);
   font-size: 16px;
+}
+
+.purchase-items {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border, #d4d4d4);
+}
+
+.purchase-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border, #d4d4d4);
+}
+
+.purchase-items li span:last-child {
+  white-space: nowrap;
+  color: var(--color-text-muted, #5b5c52);
 }
 
 .button-group {

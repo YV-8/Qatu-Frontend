@@ -388,9 +388,23 @@ test('logout limpia sesión local e IAM, regresa al catálogo y bloquea rutas pr
     const outlet = new MockElement('div');
     let privateRenderedCount = 0;
     const purchaseVm = createPurchaseConfirmationVm({
-        cartViewModel: { checkout: () => ({ total: 50, itemCount: 1 }) },
+        cartViewModel: {
+            state: { value: { items: [{ id: 1, quantity: 1 }] } },
+            checkout: () => ({ total: 50, itemCount: 1 }),
+        },
+        model: {
+            createIdempotencyKey: () => 'purchase-session-test',
+            create: async () => ({
+                orderId: 1042,
+                status: 'paid',
+                totalAmount: 50,
+                currency: 'USD',
+                items: [],
+                createdAt: null,
+            }),
+        },
     });
-    purchaseVm.confirm();
+    await purchaseVm.confirm();
     assert.ok(purchaseVm.state.value.purchase !== null);
 
     setSession({
@@ -446,6 +460,73 @@ test('logout limpia sesión local e IAM, regresa al catálogo y bloquea rutas pr
     assert.equal(currentPath, '/login');
     assert.equal(privateRenderedCount, 1);
     assert.equal(outlet.children[0]?.tagName, 'LOGIN-VIEW');
+});
+
+test('orders publica /orders con items e Idempotency-Key y conserva la confirmación cancelada', async (t) => {
+    const { orderModel, ORDERS_URL } =
+        await viteWithClientId.ssrLoadModule('/src/models/order-model.js');
+    const originalPost = http.post;
+    let request = null;
+    http.post = async (path, body, config) => {
+        request = { path, body, config };
+        return {
+            orderId: 12,
+            status: 'cancelled',
+            totalAmount: 585039146,
+            currency: 'USD',
+            items: [{
+                productId: 1,
+                productName: 'Café de los Yungas',
+                quantity: 10000666,
+                unitPrice: 58.5,
+                currency: 'USD',
+            }],
+            createdAt: '2026-11-26T10:09:58.931634+00:00',
+        };
+    };
+    t.after(() => {
+        http.post = originalPost;
+    });
+
+    const order = await orderModel.create(
+        [{ productId: '1', quantity: 10000666 }],
+        { idempotencyKey: 'test-order-key' },
+    );
+
+    assert.equal(ORDERS_URL, '/orders');
+    assert.equal(request.path, '/orders');
+    assert.deepEqual(request.body, { items: [{ productId: 1, quantity: 10000666 }] });
+    assert.equal(request.config.headers['Idempotency-Key'], 'test-order-key');
+    assert.equal(order.status, 'cancelled');
+    assert.equal(order.orderId, 12);
+});
+
+test('la confirmación solo vacía el carrito después de recibir la orden', async () => {
+    const { createPurchaseConfirmationVm } =
+        await viteWithClientId.ssrLoadModule('/src/viewmodels/purchase-confirmation-vm.js');
+    let checkoutCalls = 0;
+    const cartViewModel = {
+        state: { value: { items: [{ id: 1, quantity: 2 }] } },
+        checkout() {
+            checkoutCalls += 1;
+            return { itemCount: 2, total: 117 };
+        },
+    };
+    const vm = createPurchaseConfirmationVm({
+        cartViewModel,
+        model: {
+            createIdempotencyKey: () => 'checkout-test-key',
+            create: async () => {
+                throw new Error('Insufficient stock');
+            },
+        },
+    });
+
+    const purchase = await vm.confirm();
+
+    assert.equal(purchase, null);
+    assert.equal(checkoutCalls, 0);
+    assert.equal(vm.state.value.error, 'Insufficient stock');
 });
 
 test('FE-US-06: ante 401 renueva silenciosamente una sola vez y reintenta peticiones concurrentes sin que el usuario lo note', async (t) => {
