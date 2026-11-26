@@ -276,15 +276,6 @@ export function createRoutes({
 
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
         '/notifications': guardedRoute(AUTH_META, placeholderPage('Notifications')),
-        '/statistics': guardedRoute(SELLER_OR_ADMIN_META, placeholderPage('Statistics')),
-        '/orders': guardedRoute(BUYER_OR_SELLER_META, () => {
-            const viewModel = createPurchaseHistoryVm();
-            return mounter.mount((root) => {
-                const dispose = renderPurchaseHistory(root, viewModel);
-                viewModel.load();
-                return dispose;
-            });
-        }),
         '/statistics': guardedRoute(SELLER_OR_ADMIN_META, () => {
             if (session.user.value?.role !== 'admin') return placeholderPage('Statistics')();
             const viewModel = createAdminSalesVm();
@@ -297,7 +288,14 @@ export function createRoutes({
                 };
             });
         }),
-        '/orders': guardedRoute(BUYER_META, placeholderPage('Purchase history')),
+        '/orders': guardedRoute(BUYER_OR_SELLER_META, () => {
+            const viewModel = createPurchaseHistoryVm();
+            return mounter.mount((root) => {
+                const dispose = renderPurchaseHistory(root, viewModel);
+                viewModel.load();
+                return dispose;
+            });
+        }),
         '/profile': guardedRoute(AUTH_META, () => {
             const viewModel = createProfileVm();
             return mounter.mount((root) => {
