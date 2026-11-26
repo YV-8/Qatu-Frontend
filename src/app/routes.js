@@ -184,14 +184,15 @@ export function createRoutes({
         },
 
         '/checkout': guardedRoute(AUTH_META, () => {
-            const purchase = purchaseVm.confirm();
-            if (!purchase) {
-                navigate('/cart');
-                return cartPage;
-            }
             mounter.clear();
             const view = document.createElement('purchase-confirmation-view');
-            view.purchase = purchase;
+            purchaseVm.state.subscribe((state) => {
+                view.confirmationState = state;
+            });
+            view.confirmationState = purchaseVm.state.value;
+            purchaseVm.confirm().then((purchase) => {
+                if (!purchase && !purchaseVm.state.value.error) navigate('/cart');
+            });
             return view;
         }),
 
