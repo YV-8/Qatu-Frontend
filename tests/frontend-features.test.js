@@ -448,6 +448,86 @@ test('logout limpia sesión local e IAM, regresa al catálogo y bloquea rutas pr
     assert.equal(outlet.children[0]?.tagName, 'LOGIN-VIEW');
 });
 
+test('admin sales model reads OData order metrics and normalizes items', async (t) => {
+    const { adminSalesModel, ADMIN_SALES_URL } =
+        await viteWithClientId.ssrLoadModule('/src/models/admin-sales-model.js');
+    const originalGet = http.get;
+    http.get = async (path) => {
+        assert.equal(path, ADMIN_SALES_URL);
+        return {
+            value: [{
+                orderId: 10,
+                buyerId: 'buyer-1',
+                status: 'Paid',
+                totalAmount: '243.5',
+                createdAt: '2026-11-26T10:08:18Z',
+                updatedAt: '2026-11-26T10:08:20Z',
+                items: [{
+                    productId: 1,
+                    productName: 'Café de los Yungas',
+                    quantity: 2,
+                    unitPrice: 58.5,
+                    currency: 'USD',
+                }],
+            }],
+        };
+    };
+    t.after(() => { http.get = originalGet; });
+
+    const orders = await adminSalesModel.list();
+
+    assert.equal(ADMIN_SALES_URL, '/admin/metrics/orders');
+    assert.equal(orders[0].status, 'paid');
+    assert.equal(orders[0].totalAmount, 243.5);
+    assert.equal(orders[0].items[0].quantity, 2);
+});
+
+test('admin sales analytics filter dates and rank only paid products', async () => {
+    const { createAdminSalesVm } =
+        await viteWithClientId.ssrLoadModule('/src/viewmodels/admin-sales-vm.js');
+    const item = (productId, productName, quantity, unitPrice) => ({
+        productId, productName, quantity, unitPrice, currency: 'USD',
+    });
+    const vm = createAdminSalesVm({
+        model: {
+            list: async () => [
+                {
+                    orderId: 1,
+                    status: 'paid',
+                    totalAmount: 100,
+                    createdAt: '2026-11-20T10:00:00Z',
+                    items: [item(1, 'Coffee', 2, 50)],
+                },
+                {
+                    orderId: 2,
+                    status: 'paid',
+                    totalAmount: 75,
+                    createdAt: '2026-11-21T10:00:00Z',
+                    items: [item(2, 'Scarf', 1, 75)],
+                },
+                {
+                    orderId: 3,
+                    status: 'cancelled',
+                    totalAmount: 1000,
+                    createdAt: '2026-11-21T11:00:00Z',
+                    items: [item(1, 'Coffee', 20, 50)],
+                },
+            ],
+        },
+    });
+
+    await vm.load();
+    vm.setFilters({ startDate: '2026-11-21', endDate: '2026-11-21' });
+
+    assert.equal(vm.state.value.orders.length, 2);
+    assert.equal(vm.state.value.summary.totalRevenue, 75);
+    assert.equal(vm.state.value.summary.soldUnits, 1);
+    assert.deepEqual(
+        vm.state.value.summary.topProducts.map((product) => product.productName),
+        ['Scarf'],
+    );
+});
+
 test('FE-US-06: ante 401 renueva silenciosamente una sola vez y reintenta peticiones concurrentes sin que el usuario lo note', async (t) => {
     const { httpClient, setAuthLifecycleHandlers } =
         await viteWithClientId.ssrLoadModule('/src/core/http-client.js');

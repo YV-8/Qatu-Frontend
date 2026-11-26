@@ -36,6 +36,8 @@ import { renderProfile } from '../views/profile/profile-view.js';
 import { createSellerRequestVm } from '../viewmodels/seller-request-vm.js';
 import { renderSellerRequest } from '../views/seller-request/seller-request-view.js';
 import { authModel } from '../models/auth-model.js';
+import { createAdminSalesVm } from '../viewmodels/admin-sales-vm.js';
+import { renderAdminSales } from '../views/admin/admin-sales-view.js';
 
 // Route metadata consumed by the router guard: session + optional allowed roles.
 const GUEST_ONLY_META = Object.freeze({ guestOnly: true });
@@ -272,7 +274,18 @@ export function createRoutes({
         // NO TIENEN PANTALLA PROPIA, SE MUESTRA UN PLACEHOLDER
         '/chat': guardedRoute(AUTH_META, placeholderPage('Chat')),
         '/notifications': guardedRoute(AUTH_META, placeholderPage('Notifications')),
-        '/statistics': guardedRoute(SELLER_OR_ADMIN_META, placeholderPage('Statistics')),
+        '/statistics': guardedRoute(SELLER_OR_ADMIN_META, () => {
+            if (session.user.value?.role !== 'admin') return placeholderPage('Statistics')();
+            const viewModel = createAdminSalesVm();
+            return mounter.mount((root) => {
+                const unsubscribe = renderAdminSales(root, viewModel);
+                viewModel.load();
+                return () => {
+                    unsubscribe();
+                    viewModel.dispose();
+                };
+            });
+        }),
         '/orders': guardedRoute(BUYER_META, placeholderPage('Purchase history')),
         '/profile': guardedRoute(AUTH_META, () => {
             const viewModel = createProfileVm();
