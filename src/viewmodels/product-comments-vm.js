@@ -21,6 +21,7 @@ export function createProductCommentsVm(productId, { service, userObservable, on
     comments: [], draft: '', rating: null, purchaseRequired: false, alreadySubmitted: false, loading: false, busy: false,
     isAuthenticated: authenticated(), authorName: userObservable?.value?.name || 'You',
     loadError: '', error: '', message: '',
+    page: 0, limit: 20, total: 0, hasMore: false,
   });
   let disposed = false;
   let submission = 0;
@@ -42,18 +43,34 @@ export function createProductCommentsVm(productId, { service, userObservable, on
     });
   });
 
-  async function load() {
+  async function loadPage(page) {
     if (disposed || state.value.loading || state.value.busy) return;
     const request = ++loadRevision;
     state.set({ ...state.value, loading: true, loadError: '' });
     try {
-      const comments = await service.list(productId);
-      if (!Array.isArray(comments)) throw new Error('Invalid comments response');
-      if (!disposed && request === loadRevision) state.set({ ...state.value, comments, alreadySubmitted: hasOwnComment(comments), loading: false });
+      const result = await service.list(productId, { page, limit: state.value.limit });
+      if (!Array.isArray(result?.data) || result.page !== page || !Number.isInteger(result.limit) || result.limit < 1
+        || !Number.isInteger(result.total) || result.total < 0) throw new Error('Invalid comments response');
+      if (disposed || request !== loadRevision) return;
+      const combined = page === 1 ? result.data : [...state.value.comments, ...result.data];
+      const comments = [...new Map(combined.map(comment => [String(comment.id), comment])).values()]
+        .sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
+      state.set({ ...state.value, comments,
+        alreadySubmitted: hasOwnComment(comments) || (page > 1 && state.value.alreadySubmitted), loading: false,
+        page: result.page, limit: result.limit, total: result.total,
+        hasMore: result.data.length > 0 && result.page * result.limit < result.total,
+      });
     } catch (error) {
       if (!disposed && request === loadRevision) state.set({ ...state.value, loading: false, loadError: errorMessage(error, 'load') });
     }
   }
+
+  const load = () => loadPage(1);
+  const loadMore = () => {
+    if (!state.value.hasMore) return;
+    return loadPage(state.value.page + 1);
+  };
+  const retry = () => state.value.page > 0 ? loadMore() : load();
 
   function setDraft(value) {
     if (disposed || state.value.busy) return;
@@ -86,7 +103,10 @@ export function createProductCommentsVm(productId, { service, userObservable, on
       const comment = await service.create(productId, { body: content, rating: state.value.rating });
       if (!comment?.id || typeof comment.content !== 'string' || !Number.isInteger(comment.rating) || comment.rating < 1 || comment.rating > 5) throw new Error('Invalid comment response');
       if (disposed || request !== submission) return false;
-      state.set({ ...state.value, comments: [...state.value.comments, comment], draft: '', rating: null, purchaseRequired: false, alreadySubmitted: true, busy: false, message: 'Your comment and rating have been posted.' });
+      const total = state.value.total + 1;
+      state.set({ ...state.value, comments: [...state.value.comments, comment], total,
+        hasMore: state.value.page > 0 && state.value.page * state.value.limit < total,
+        draft: '', rating: null, purchaseRequired: false, alreadySubmitted: true, busy: false, message: 'Your comment and rating have been posted.' });
       return true;
     } catch (error) {
       if (!disposed && request === submission) {
@@ -98,7 +118,7 @@ export function createProductCommentsVm(productId, { service, userObservable, on
     }
   }
 
-  return { state, load, setDraft, selectRating, cancel, submit, signIn: () => onSignIn?.(), dispose() {
+  return { state, load, loadMore, retry, setDraft, selectRating, cancel, submit, signIn: () => onSignIn?.(), dispose() {
     disposed = true;
     submission += 1;
     unsubscribe?.();
