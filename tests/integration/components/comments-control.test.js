@@ -4,6 +4,7 @@ describe('comments-control rendering', () => {
     let control;
     let state;
     let onRetry;
+    let onLoadMore;
 
     beforeEach(() => {
         state = {
@@ -12,7 +13,8 @@ describe('comments-control rendering', () => {
             message: '', error: '', loadError: '',
         };
         onRetry = jest.fn();
-        control = createCommentsControl({ onRetry });
+        onLoadMore = jest.fn();
+        control = createCommentsControl({ onRetry, onLoadMore });
         document.body.append(control.element);
     });
 
@@ -34,7 +36,7 @@ describe('comments-control rendering', () => {
         expect(element.querySelector('h2').textContent).toBe('Comments (0)');
         expect(element.querySelector('[data-empty]').hidden).toBe(false);
         expect(element.querySelector('[data-empty]').textContent)
-            .toBe('No questions yet. Be the first to ask a question about this product.');
+            .toBe('No comments yet. Start the conversation.');
         expect(element.querySelector('[aria-label="Comments"]').children).toHaveLength(0);
         expect(element.querySelector('[data-load-error]').hidden).toBe(true);
         expect(element.querySelector('[data-submit]').textContent).toBe('Sign in to comment');
