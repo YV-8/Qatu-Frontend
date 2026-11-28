@@ -6,7 +6,8 @@ export function createCommentsTemplate(vm) {
     onSubmit: vm.submit,
     onCancel: vm.cancel,
     onRating: vm.selectRating,
-    onRetry: vm.load,
+    onRetry: vm.retry,
+    onLoadMore: vm.loadMore,
   });
   control.update(vm.state.value);
   const unsubscribe = vm.state.subscribe(control.update);

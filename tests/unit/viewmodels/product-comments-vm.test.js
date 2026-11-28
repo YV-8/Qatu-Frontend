@@ -4,7 +4,7 @@ import { createProductCommentsVm } from '../../../src/viewmodels/product-comment
 function setup(overrides = {}) {
     const userObservable = new Observable({ id: 'buyer', name: 'Buyer' });
     const service = {
-        list: async () => [],
+        list: async () => ({ data: [], page: 1, limit: 20, total: 0 }),
         create: async (_, payload) => ({
             id: 'new',
             content: payload.body,
@@ -42,7 +42,7 @@ describe('product-comments-vm', () => {
             service: {
                 list: async () => {
                     loads++;
-                    return [{ id: 'old', content: 'Existing' }];
+                    return { data: [{ id: 'old', content: 'Existing' }], page: 1, limit: 20, total: 1 };
                 },
                 create: async (id, payload) => {
                     expect(id).toBe('product');
@@ -135,7 +135,7 @@ describe('product-comments-vm', () => {
         });
         const pending = other.load();
         other.dispose();
-        finish([{ id: 'late', content: 'Late' }]);
+        finish({ data: [{ id: 'late', content: 'Late' }], page: 1, limit: 20, total: 1 });
         await pending;
         expect(other.state.value.comments).toHaveLength(0);
     });
@@ -196,7 +196,7 @@ describe('product-comments-vm', () => {
         const userObservable = new Observable(null);
         const vm = setup({
             userObservable,
-            service: { list: async () => [{ id: 1, content: 'Saved', rating: 4, authorId: 'buyer' }] },
+            service: { list: async () => ({ data: [{ id: 1, content: 'Saved', rating: 4, authorId: 'buyer' }], page: 1, limit: 20, total: 1 }) },
         });
         await vm.load();
         expect(vm.state.value.alreadySubmitted).toBe(false);

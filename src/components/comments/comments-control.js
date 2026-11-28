@@ -1,7 +1,7 @@
 import './comments-control.css';
 
 /** Presentation only: emits user actions and renders state supplied by the ViewModel. */
-export function createCommentsControl({ onInput, onSubmit, onCancel, onRetry, onRating } = {}) {
+export function createCommentsControl({ onInput, onSubmit, onCancel, onRetry, onRating, onLoadMore } = {}) {
   const element = document.createElement('section');
   element.className = 'comments';
   element.setAttribute('aria-label', 'Product comments');
@@ -43,10 +43,12 @@ export function createCommentsControl({ onInput, onSubmit, onCancel, onRetry, on
     <p class="comments__error" data-error role="alert"></p>
     <p data-empty>No comments yet. Start the conversation.</p>
     <ul class="comments__list" data-list aria-label="Comments"></ul>
+    <button type="button" class="comments__more" data-load-more aria-controls="product-comments-list" hidden>Show more comments</button>
   `;
   const find = (selector) => element.querySelector(selector);
   const input = find('textarea');
   const list = find('[data-list]');
+  list.id = 'product-comments-list';
   let renderedComments;
   const stars = Array.from({ length: 5 }, (_, index) => {
     const button = document.createElement('button');
@@ -61,9 +63,13 @@ export function createCommentsControl({ onInput, onSubmit, onCancel, onRetry, on
   element.querySelector('form').addEventListener('submit', (event) => { event.preventDefault(); onSubmit?.(); });
   find('[data-cancel]').addEventListener('click', () => { onCancel?.(); input.focus(); });
   find('[data-retry]').addEventListener('click', () => onRetry?.());
+  find('[data-load-more]').addEventListener('click', () => onLoadMore?.());
 
   function update(state) {
-    find('[data-count]').textContent = `(${state.comments.length})`;
+    find('[data-count]').textContent = `(${state.total ?? state.comments.length})`;
+    find('[data-load-more]').hidden = !state.hasMore || Boolean(state.loadError);
+    find('[data-load-more]').disabled = state.loading || state.busy;
+    find('[data-load-more]').textContent = state.loading ? 'Loading more comments…' : 'Show more comments';
     find('[data-avatar]').textContent = state.isAuthenticated ? state.authorName.slice(0, 1).toUpperCase() : '?';
     if (input.value !== state.draft) input.value = state.draft;
     input.disabled = state.busy || state.alreadySubmitted;

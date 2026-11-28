@@ -15,6 +15,9 @@ function mapComment(comment) {
 }
 
 export const productCommentsService = {
-  list: async (id) => (await http.get(path(id))).map(mapComment),
+  list: async (id, { page = 1, limit = 20 } = {}) => {
+    const response = await http.get(path(id), { params: { page, limit } });
+    return { ...response, data: response.data.map(mapComment) };
+  },
   create: async (id, { body, rating }) => mapComment(await http.post(path(id), { body, rating })),
 };
