@@ -80,8 +80,9 @@ export class CartModel {
    * Cambia la cantidad de un producto existente respetando el stock disponible.
    */
   changeQuantity(id, amount) {
+    const targetId = String(id);
     this.#items = this.#items.map((item) => {
-      if (item.id !== id) return item;
+      if (String(item.id) !== targetId) return item;
 
       const nextQuantity = item.quantity + amount;
       if (nextQuantity <= 0) return item;
@@ -102,7 +103,8 @@ export class CartModel {
    */
   addItem(product, quantity = 1) {
     const available = product.stock == null ? Infinity : Number(product.stock);
-    const existingIndex = this.#items.findIndex((item) => item.id === product.id);
+    const targetId = String(product.id);
+    const existingIndex = this.#items.findIndex((item) => String(item.id) === targetId);
 
     const currentQty = existingIndex >= 0 ? this.#items[existingIndex].quantity : 0;
     const nextQuantity = currentQty + quantity;
@@ -128,7 +130,8 @@ export class CartModel {
    * Elimina un producto del carrito por su ID.
    */
   removeItem(id) {
-    this.#items = this.#items.filter((item) => item.id !== id);
+    const targetId = String(id);
+    this.#items = this.#items.filter((item) => String(item.id) !== targetId);
     this.#save();
   }
 
