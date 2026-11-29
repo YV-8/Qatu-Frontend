@@ -34,9 +34,23 @@ describe('Router & auth guards', () => {
         const outlet = document.createElement('div');
         let privateRenderedCount = 0;
         const purchaseVm = createPurchaseConfirmationVm({
-            cartViewModel: { checkout: () => ({ total: 50, itemCount: 1 }) },
+            cartViewModel: {
+                state: { value: { items: [{ id: 1, quantity: 1 }] } },
+                checkout: () => ({ total: 50, itemCount: 1 }),
+            },
+            model: {
+                createIdempotencyKey: () => 'key-1',
+                create: async () => ({
+                    orderId: 101,
+                    status: 'paid',
+                    totalAmount: 50,
+                    currency: 'USD',
+                    items: [{ productId: 1, productName: 'Item', quantity: 1, unitPrice: 50, currency: 'USD' }],
+                    createdAt: '2026-11-28T00:00:00Z',
+                }),
+            },
         });
-        purchaseVm.confirm();
+        await purchaseVm.confirm();
         expect(purchaseVm.state.value.purchase).not.toBeNull();
 
         setSession({
