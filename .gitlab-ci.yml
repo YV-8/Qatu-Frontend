@@ -1,16 +1,68 @@
-stages:
-  - build
-  - test
-  - sonarqube-check
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
 
-build-job:
-  stage: build
+stages:
+  - transpile
+  - unit-test
+  - package
+  - static-scan
+  - sonarqube-check
+  - build-image
+  - push-image
+  - trigger-infra
+
+variables:
+  VERSION_BUMP: "patch"
+  INFRA_PROJECT_PATH: "jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_infrestructure"
+  INFRA_BRANCH: "main"
+  DOCKER_HOST: "tcp://docker:2376"
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_TLS_VERIFY: "1"
+  DOCKER_CERT_PATH: "/certs/client"
+  IMAGE_TAR: "image.tar"
+  DOCKERFILE_PATH: "Dockerfile"
+  BUILD_CONTEXT: "."
+  VITE_BUILD_ARGS: >-
+    VITE_APP_ENV
+    VITE_API_BASE_URL
+    VITE_SUPABASE_URL
+    VITE_SUPABASE_ANON_KEY
+    VITE_SUPABASE_STORAGE_BUCKET
+    VITE_GOOGLE_CLIENT_ID
+    VITE_ENABLE_DEBUG_LOGS
+
+.stub:
+  image: alpine:3.20
+  variables:
+    GIT_STRATEGY: none
+
+transpile:
+  extends: .stub
+  stage: transpile
   script:
-    - echo "Compiling the code..."
-test-job:
-  stage: test
+    - echo "TODO - Transpiling (solo si aplica)"
+
+unit-tests:
+  extends: .stub
+  stage: unit-test
   script:
-    - echo "Running tests..."
+    - echo "TODO - Unit Tests"
+
+package:
+  extends: .stub
+  stage: package
+  script:
+    - echo "TODO - Packaging (solo si aplica)"
+
+static-code-scan:
+  extends: .stub
+  stage: static-scan
+  script:
+    - echo "TODO - Static Code Scan"
 
 sonarqube-check:
   image:
@@ -29,3 +81,74 @@ sonarqube-check:
   only:
     - main
 
+build-container-image:
+  stage: build-image
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  script:
+    - |
+      BUILD_ARGS=""
+      for var in $VITE_BUILD_ARGS; do
+        if [ -n "$(printenv "$var" || true)" ]; then
+          BUILD_ARGS="$BUILD_ARGS --build-arg $var"
+        else
+          echo "AVISO: $var no está definida en CI/CD; se usará el valor por defecto del Dockerfile."
+        fi
+      done
+      docker build --pull \
+        --file "$DOCKERFILE_PATH" \
+        $BUILD_ARGS \
+        --tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" \
+        "$BUILD_CONTEXT"
+    - docker save --output "$IMAGE_TAR" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+  artifacts:
+    paths:
+      - $IMAGE_TAR
+    expire_in: 1 hour
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+push-container-image:
+  stage: push-image
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  resource_group: container-release
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - apk add --no-cache git bash
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+  script:
+    - docker load --input "$IMAGE_TAR"
+    - export RELEASE_TAG="$(bash scripts/semantic-version.sh)"
+    - echo "Publicando imagen con tag $RELEASE_TAG"
+    - echo "IMAGE_TAG=$RELEASE_TAG" > build.env
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE:$RELEASE_TAG"
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE:latest"
+    - docker push "$CI_REGISTRY_IMAGE:$RELEASE_TAG"
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
+  artifacts:
+    reports:
+      dotenv: build.env
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+trigger-infrastructure:
+  stage: trigger-infra
+  needs:
+    - push-container-image
+  variables:
+    FRONTEND_IMAGE: "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}"
+    FRONTEND_IMAGE_TAG: "${IMAGE_TAG}"
+  trigger:
+    project: "${INFRA_PROJECT_PATH}"
+    branch: "${INFRA_BRANCH}"
+    strategy: depend
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
