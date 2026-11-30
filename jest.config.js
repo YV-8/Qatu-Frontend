@@ -6,5 +6,6 @@ export default {
   },
   testMatch: ['**/tests/**/*.test.js'],
   collectCoverageFrom: ['src/**/*.js', '!src/main.js', '!src/**/templates/*.js'],
+  coverageDirectory: 'coverage',
+  coverageReporters: ['text', 'lcov', 'cobertura'],
 };
-
