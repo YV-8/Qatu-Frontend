@@ -65,6 +65,7 @@ static-code-scan:
     - echo "TODO - Static Code Scan"
 
 sonarqube-check:
+  stage: sonarqube-check
   image:
     name: sonarsource/sonar-scanner-cli:latest
     entrypoint: [""]
