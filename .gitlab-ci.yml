@@ -93,9 +93,12 @@ semantic-version:
     entrypoint: [""]
   variables:
     GIT_DEPTH: "0"
+    # "gitlab-ci-token" está reservado para CI_JOB_TOKEN; con tokens de grupo/proyecto se usa otro usuario.
+    GIT_PUSH_USER: "oauth2"
   before_script:
     - apk add --no-cache bash
   script:
+    - 'if [ -n "${GIT_PUSH_TOKEN:-}" ]; then echo "GIT_PUSH_TOKEN: definida"; else echo "GIT_PUSH_TOKEN: NO definida (se usara CI_JOB_TOKEN y dara 403)"; fi'
     - RELEASE_TAG="$(bash scripts/semantic-version.sh)"
     - test -n "$RELEASE_TAG"
     - echo "Version publicada $RELEASE_TAG"
