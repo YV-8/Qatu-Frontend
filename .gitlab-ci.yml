@@ -90,6 +90,13 @@ build-container-image:
       alias: docker
   script:
     - |
+      for var in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+        if [ -z "$(printenv "$var" || true)" ]; then
+          echo "ERROR: $var debe estar configurada y no vacía en GitLab CI/CD Variables."
+          exit 1
+        fi
+      done
+
       BUILD_ARGS=""
       for var in $VITE_BUILD_ARGS; do
         if [ -n "$(printenv "$var" || true)" ]; then
